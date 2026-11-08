@@ -1,0 +1,34 @@
+# Genus / Innovus / Tempus work products
+work_syn/
+work_pnr/
+outputs/
+reports/
+DBS/
+
+# Tool databases and logs
+*.enc
+*.enc.dat
+*.log
+*.logv
+*.cmd
+*.cmd[0-9]*
+*.gds
+*.gds2
+*.spef
+*.sdf
+*.def
+*.v.gz
+
+# Netlist / report artefacts
+soc_syn.v
+soc_syn.sdc
+*_final_pr.v
+
+# Editor / OS
+.vscode/
+.idea/
+*~
+.DS_Store
+
+# Keep the file list and sources
+!rtl/filelist_soc.f
