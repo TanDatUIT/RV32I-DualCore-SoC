@@ -55,7 +55,9 @@ set SOC_FREQ [format %.1f [expr {1000.0 / $SOC_PERIOD}]]
 # ------------------------------------------------------------------------------
 set_db / .init_lib_search_path [list $PDK_ROOT/lib]
 set_db / .init_hdl_search_path [list $SOC_ROOT]
-# Licence on vm1 is 1 CPU; both attribute spellings are tried
+# Licence on vm1 is 1 CPU; turn off super-threading to avoid IPC socket deadlock
+catch { set_db / .super_thread_servers "" }
+catch { set_db / .auto_super_thread false }
 catch { set_db / .max_cpus 1 }
 catch { set_db / .max_cpus_per_server 1 }
 
@@ -80,9 +82,15 @@ elaborate $DESIGN
 check_design -unresolved
 
 # ------------------------------------------------------------------------------
-# 2. Constraints
+# 2. Constraints & Directives
 # ------------------------------------------------------------------------------
 read_sdc [file join $SOC_ROOT sdc soc.sdc]
+
+# Set ideal network on asynchronous reset to prevent buffer tree bloating in Genus
+catch { set_db [get_nets -of_objects [get_ports i_resetn]] .ideal_network true }
+
+# Protect hard macro instances from synthesis modifications
+catch { set_dont_touch [get_cells -hier *sram*] true }
 
 # ------------------------------------------------------------------------------
 # 3. Synthesis: generic -> mapped -> optimised
@@ -92,13 +100,22 @@ set_db / .syn_map_effort high
 set_db / .syn_opt_effort high
 catch { set_db / .syn_opt_area_effort high }
 catch { set_db / .syn_opt_tns_effort high }
+catch { set_db / .boundary_optimization true }
+catch { set_db / .resource_sharing true }
 
 syn_generic
 syn_map
 syn_opt
 
 # ------------------------------------------------------------------------------
-# 4. Reports
+# 4. Netlist Cleanup (Eliminate assign statements for Innovus handoff)
+# ------------------------------------------------------------------------------
+catch { set_db / .remove_assigns true }
+catch { remove_assigns_without_optimization }
+catch { set_db write_vlog_unconnected_port_style none }
+
+# ------------------------------------------------------------------------------
+# 5. Reports
 # ------------------------------------------------------------------------------
 redirect [file join $RPT_DIR area.rpt]        { report_area -detail }
 redirect [file join $RPT_DIR timing.rpt]      { report_timing -max_paths 20 }
@@ -110,7 +127,7 @@ redirect [file join $RPT_DIR check.rpt]       { check_design -all }
 redirect [file join $RPT_DIR messages.rpt]    { report_messages }
 
 # ------------------------------------------------------------------------------
-# 5. Netlist + SDC + handoff files
+# 6. Netlist + SDC + handoff files
 # ------------------------------------------------------------------------------
 write_hdl -mapped > [file join $OUT_DIR soc_syn.v]
 write_sdc > [file join $OUT_DIR soc_syn.sdc]

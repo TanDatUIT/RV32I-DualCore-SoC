@@ -126,7 +126,9 @@ module soc_uart #(
                     if (reg_tx_cnt == PR_CLKS_PER_BIT - 1) begin
                         reg_tx_cnt <= 32'd0;
                         o_uart_txd <= reg_tx_shift[reg_tx_bit];
-                        if (reg_tx_bit == 4'd7) begin
+                        // shift[1..8] = data[0..7], shift[0] = start, so the
+                        // last data bit is index 8 (not 7 - that would drop b[7])
+                        if (reg_tx_bit == 4'd8) begin
                             reg_tx_state <= LP_TX_STOP;
                         end else begin
                             reg_tx_bit <= reg_tx_bit + 4'd1;
