@@ -1,6 +1,7 @@
 // ==============================================================================
 // Processing Element (PE) for Systolic Array Matrix Multiplier
 // Precision: 8-bit signed inputs (a_in, b_in), 20-bit accumulator (c_out)
+// Low-Power Feature: Operand Isolation on multiplier inputs during idle cycles
 // ==============================================================================
 
 module pe (
@@ -16,8 +17,13 @@ module pe (
     output reg  signed [19:0] c_out  // Giá trị tích lũy cục bộ
 );
 
+    // Operand Isolation: freeze multiplier inputs to 0 when idle to eliminate
+    // dynamic switching power across the 16 PEs in the systolic array.
+    wire signed [7:0] w_a_op = valid_in ? a_in : 8'sd0;
+    wire signed [7:0] w_b_op = valid_in ? b_in : 8'sd0;
+
     wire signed [15:0] mult_res;
-    assign mult_res = a_in * b_in;
+    assign mult_res = w_a_op * w_b_op;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
