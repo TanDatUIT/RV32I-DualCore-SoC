@@ -12,12 +12,12 @@ set -euo pipefail
 PROJ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOST="${VM1_HOST:-vm1}"
 REMOTE="${VM1_PROJ:-~/TanDat/Final_Project_SoC_datdat}"
-TMP="$(mktemp -p /tmp/opencode soc_pd_pull.XXXXXX.tgz)"
+TMP="$(mktemp /tmp/soc_pd_pull.XXXXXX.tgz)"
 
 echo "[pull] $HOST:$REMOTE -> $PROJ"
 
 timeout 180 "$HOST" "cd $REMOTE && \
-    tar -czf - outputs reports work_syn/genus.log work_pnr/innovus.log 2>/dev/null" \
+    tar --ignore-failed-read -czf - outputs reports \$(ls work_syn/genus.log* work_pnr/innovus.log* 2>/dev/null) 2>/dev/null" \
     > "$TMP" || {
         rc=$?
         echo "[pull] FAILED (rc=$rc) - kiểm tra kết nối/LAN" >&2

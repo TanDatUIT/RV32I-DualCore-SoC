@@ -367,9 +367,9 @@ module rv32i_core (
     assign o_dmem_addr  = reg_exmem_result;
     assign o_dmem_wdata = w_store_data;
 
-    reg [31:0] w_load_data;
-    reg [7:0]  w_load_byte;
-    reg [15:0] w_load_half;
+    reg [31:0]  w_load_data;
+    reg [7:0]   w_load_byte;
+    wire [15:0] w_load_half;
 
     always @(*) begin : p_load_byte
         case (reg_memwb_addr_lsb)

@@ -72,7 +72,7 @@ while {[gets $fp line] >= 0} {
     set line [string trim $line]
     if {$line eq ""} { continue }
     if {[string match "//*" $line] || [string match "#*" $line]} { continue }
-    lappend hdl_files $line
+    lappend hdl_files [file join $SOC_ROOT $line]
 }
 close $fp
 puts "\[genus\] RTL files: [llength $hdl_files]"
@@ -117,14 +117,14 @@ catch { set_db write_vlog_unconnected_port_style none }
 # ------------------------------------------------------------------------------
 # 5. Reports
 # ------------------------------------------------------------------------------
-redirect [file join $RPT_DIR area.rpt]        { report_area -detail }
-redirect [file join $RPT_DIR timing.rpt]      { report_timing -max_paths 20 }
-redirect [file join $RPT_DIR timing_hold.rpt] { report_constraint -all_violators }
-redirect [file join $RPT_DIR qor.rpt]         { report_qor }
-redirect [file join $RPT_DIR power.rpt]       { report_power -detail }
-redirect [file join $RPT_DIR gates.rpt]       { report_gates }
-redirect [file join $RPT_DIR check.rpt]       { check_design -all }
-redirect [file join $RPT_DIR messages.rpt]    { report_messages }
+catch { redirect [file join $RPT_DIR area.rpt]        { report_area -detail } }
+catch { redirect [file join $RPT_DIR timing.rpt]      { report_timing -max_paths 20 } }
+catch { redirect [file join $RPT_DIR timing_hold.rpt] { report_timing -check_type hold } }
+catch { redirect [file join $RPT_DIR qor.rpt]         { report_qor } }
+catch { redirect [file join $RPT_DIR power.rpt]       { report_power } }
+catch { redirect [file join $RPT_DIR gates.rpt]       { report_gates } }
+catch { redirect [file join $RPT_DIR check.rpt]       { check_design -all } }
+catch { redirect [file join $RPT_DIR messages.rpt]    { report_messages } }
 
 # ------------------------------------------------------------------------------
 # 6. Netlist + SDC + handoff files

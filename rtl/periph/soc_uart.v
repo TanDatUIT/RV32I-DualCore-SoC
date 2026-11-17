@@ -25,7 +25,7 @@ module soc_uart #(
     input  wire [31:0] i_wdata,
 
     output reg  [31:0] o_rdata,
-    output reg         o_ready,
+    output wire        o_ready,
 
     input  wire        i_uart_rxd,
     output reg         o_uart_txd

@@ -18,7 +18,7 @@ module soc_gpio (
     input  wire [31:0] i_wdata,
 
     output reg  [31:0] o_rdata,
-    output reg         o_ready,
+    output wire        o_ready,
 
     input  wire [15:0] i_gpio_in,
     output reg  [15:0] o_gpio_out,

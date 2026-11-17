@@ -29,7 +29,7 @@ module accel_wrapper (
     input  wire [31:0] i_wdata,
 
     output reg  [31:0] o_rdata,
-    output reg         o_ready
+    output wire        o_ready
 );
 
     localparam [3:0] LP_REG_CTRL   = 4'h0;
