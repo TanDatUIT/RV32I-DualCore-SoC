@@ -53,13 +53,13 @@ module soc_uart #(
     reg [1:0]  reg_tx_state;
     reg [9:0]  reg_tx_shift;      // {stop, d[7:0], start}
     reg [3:0]  reg_tx_bit;
-    reg [31:0] reg_tx_cnt;
+    reg [15:0] reg_tx_cnt;
     reg        reg_tx_busy;
 
     // ---------------- receiver -------------------
     reg [2:0]  reg_rx_state;
     reg [2:0]  reg_rx_bit;
-    reg [31:0] reg_rx_cnt;
+    reg [15:0] reg_rx_cnt;
     reg [7:0]  reg_rx_shift;
     reg [7:0]  reg_rx_data;
     reg        reg_rx_valid;
@@ -83,7 +83,7 @@ module soc_uart #(
     end
 
     // -------------------------------------------------------------------------
-    // Control / status writes + receiver clear on RXDATA read
+    // Control / status writes
     // -------------------------------------------------------------------------
     always @(posedge i_clk or negedge i_resetn) begin : p_ctrl
         if (!i_resetn) begin
@@ -101,7 +101,7 @@ module soc_uart #(
             reg_tx_state <= LP_TX_IDLE;
             reg_tx_shift <= 10'h3FF;
             reg_tx_bit   <= 4'd0;
-            reg_tx_cnt   <= 32'd0;
+            reg_tx_cnt   <= 16'd0;
             reg_tx_busy  <= 1'b0;
             o_uart_txd   <= 1'b1;
         end else if (!reg_en) begin
@@ -115,7 +115,7 @@ module soc_uart #(
                     if (i_req && i_we && (w_reg_sel == LP_REG_TXDATA)) begin
                         reg_tx_shift <= {1'b1, i_wdata[7:0], 1'b0};
                         reg_tx_bit   <= 4'd1;
-                        reg_tx_cnt   <= 32'd0;
+                        reg_tx_cnt   <= 16'd0;
                         reg_tx_busy  <= 1'b1;
                         o_uart_txd   <= 1'b0;          // start bit
                         reg_tx_state <= LP_TX_DATA;
@@ -123,29 +123,27 @@ module soc_uart #(
                 end
 
                 LP_TX_DATA: begin
-                    if (reg_tx_cnt == PR_CLKS_PER_BIT - 1) begin
-                        reg_tx_cnt <= 32'd0;
+                    if ({16'd0, reg_tx_cnt} == (PR_CLKS_PER_BIT - 1)) begin
+                        reg_tx_cnt <= 16'd0;
                         o_uart_txd <= reg_tx_shift[reg_tx_bit];
-                        // shift[1..8] = data[0..7], shift[0] = start, so the
-                        // last data bit is index 8 (not 7 - that would drop b[7])
                         if (reg_tx_bit == 4'd8) begin
                             reg_tx_state <= LP_TX_STOP;
                         end else begin
                             reg_tx_bit <= reg_tx_bit + 4'd1;
                         end
                     end else begin
-                        reg_tx_cnt <= reg_tx_cnt + 32'd1;
+                        reg_tx_cnt <= reg_tx_cnt + 16'd1;
                     end
                 end
 
                 LP_TX_STOP: begin
-                    if (reg_tx_cnt == PR_CLKS_PER_BIT - 1) begin
-                        reg_tx_cnt   <= 32'd0;
+                    if ({16'd0, reg_tx_cnt} == (PR_CLKS_PER_BIT - 1)) begin
+                        reg_tx_cnt   <= 16'd0;
                         o_uart_txd   <= 1'b1;
                         reg_tx_busy  <= 1'b0;
                         reg_tx_state <= LP_TX_IDLE;
                     end else begin
-                        reg_tx_cnt <= reg_tx_cnt + 32'd1;
+                        reg_tx_cnt <= reg_tx_cnt + 16'd1;
                     end
                 end
 
@@ -161,7 +159,7 @@ module soc_uart #(
         if (!i_resetn) begin
             reg_rx_state <= LP_RX_IDLE;
             reg_rx_bit   <= 3'd0;
-            reg_rx_cnt   <= 32'd0;
+            reg_rx_cnt   <= 16'd0;
             reg_rx_shift <= 8'd0;
             reg_rx_data  <= 8'd0;
             reg_rx_valid <= 1'b0;
@@ -178,15 +176,15 @@ module soc_uart #(
             end else begin
                 case (reg_rx_state)
                     LP_RX_IDLE: begin
-                        reg_rx_cnt <= 32'd0;
+                        reg_rx_cnt <= 16'd0;
                         if (!reg_rxd_sync[2]) begin
                             reg_rx_state <= LP_RX_START;
                         end
                     end
 
                     LP_RX_START: begin
-                        if (reg_rx_cnt == (PR_CLKS_PER_BIT / 2) - 1) begin
-                            reg_rx_cnt <= 32'd0;
+                        if ({16'd0, reg_rx_cnt} == ((PR_CLKS_PER_BIT / 2) - 1)) begin
+                            reg_rx_cnt <= 16'd0;
                             if (!reg_rxd_sync[2]) begin
                                 reg_rx_bit   <= 3'd0;
                                 reg_rx_state <= LP_RX_DATA;
@@ -194,13 +192,13 @@ module soc_uart #(
                                 reg_rx_state <= LP_RX_IDLE;   // glitch
                             end
                         end else begin
-                            reg_rx_cnt <= reg_rx_cnt + 32'd1;
+                            reg_rx_cnt <= reg_rx_cnt + 16'd1;
                         end
                     end
 
                     LP_RX_DATA: begin
-                        if (reg_rx_cnt == PR_CLKS_PER_BIT - 1) begin
-                            reg_rx_cnt <= 32'd0;
+                        if ({16'd0, reg_rx_cnt} == (PR_CLKS_PER_BIT - 1)) begin
+                            reg_rx_cnt   <= 16'd0;
                             reg_rx_shift <= {reg_rxd_sync[2], reg_rx_shift[7:1]};
                             if (reg_rx_bit == 3'd7) begin
                                 reg_rx_state <= LP_RX_STOP;
@@ -208,18 +206,18 @@ module soc_uart #(
                                 reg_rx_bit <= reg_rx_bit + 3'd1;
                             end
                         end else begin
-                            reg_rx_cnt <= reg_rx_cnt + 32'd1;
+                            reg_rx_cnt <= reg_rx_cnt + 16'd1;
                         end
                     end
 
                     LP_RX_STOP: begin
-                        if (reg_rx_cnt == PR_CLKS_PER_BIT - 1) begin
-                            reg_rx_cnt   <= 32'd0;
+                        if ({16'd0, reg_rx_cnt} == (PR_CLKS_PER_BIT - 1)) begin
+                            reg_rx_cnt   <= 16'd0;
                             reg_rx_data  <= reg_rx_shift;
                             reg_rx_valid <= 1'b1;
                             reg_rx_state <= LP_RX_IDLE;
                         end else begin
-                            reg_rx_cnt <= reg_rx_cnt + 32'd1;
+                            reg_rx_cnt <= reg_rx_cnt + 16'd1;
                         end
                     end
 

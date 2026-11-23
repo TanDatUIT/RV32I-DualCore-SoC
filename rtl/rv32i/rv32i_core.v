@@ -3,17 +3,18 @@
 // Project     : SoC Physical Design Final Project (Cadence GPDK 45nm)
 // Description : Single-master RISC-V RV32I core, classic 5-stage pipeline
 //               IF -> ID -> EX -> MEM -> WB with full forwarding, load-use
-//               interlock, branch/jump flush and a simple valid/ready memory
-//               interface (separate instruction and data ports).
+//               interlock, branch/jump flush, synchronous watchdog reset and
+//               a valid/ready Harvard memory interface.
 //
 // Address map note: the core itself is position independent; the SoC bus
-// maps the 4 KB SRAM at 0x0000_0000, so PC resets to 0x0000_0000.
+// maps the 4 KB I-SRAM at 0x0000_0000, so PC resets to 0x0000_0000.
 // =============================================================================
 `default_nettype none
 
 module rv32i_core (
     input  wire        i_clk,
     input  wire        i_resetn,
+    input  wire        i_soft_rst,
 
     // Instruction port (IF stage)
     output wire        o_imem_req,
@@ -28,7 +29,10 @@ module rv32i_core (
     output wire [31:0] o_dmem_addr,
     output wire [31:0] o_dmem_wdata,
     input  wire [31:0] i_dmem_rdata,
-    input  wire        i_dmem_ready
+    input  wire        i_dmem_ready,
+
+    // Performance monitor pulse (1 cycle per retired instruction)
+    output wire        o_instr_retired
 );
 
     // -------------------------------------------------------------------------
@@ -117,17 +121,18 @@ module rv32i_core (
     reg  [1:0]  reg_memwb_addr_lsb;
     reg         reg_memwb_regwrite;
     reg  [1:0]  reg_memwb_wbsel;
+    reg  [31:0] reg_memwb_rdata;
     reg         reg_mem_done;
 
     // -------------------------------------------------------------------------
     // ID stage: decode
     // -------------------------------------------------------------------------
-    wire [6:0] w_opcode = reg_ifid_instr[6:0];
-    wire [2:0] w_funct3 = reg_ifid_instr[14:12];
+    wire [6:0] w_opcode   = reg_ifid_instr[6:0];
+    wire [2:0] w_funct3   = reg_ifid_instr[14:12];
     wire       w_funct7_5 = reg_ifid_instr[30];
-    wire [4:0] w_rs1    = reg_ifid_instr[19:15];
-    wire [4:0] w_rs2    = reg_ifid_instr[24:20];
-    wire [4:0] w_rd     = reg_ifid_instr[11:7];
+    wire [4:0] w_rs1      = reg_ifid_instr[19:15];
+    wire [4:0] w_rs2      = reg_ifid_instr[24:20];
+    wire [4:0] w_rd       = reg_ifid_instr[11:7];
 
     wire [31:0] w_imm_i = {{20{reg_ifid_instr[31]}}, reg_ifid_instr[31:20]};
     wire [31:0] w_imm_s = {{20{reg_ifid_instr[31]}}, reg_ifid_instr[31:25],
@@ -248,17 +253,12 @@ module rv32i_core (
                 endcase
             end
             default: begin
-                // FENCE / SYSTEM / illegal encodings behave as NOP in this
-                // reduced RV32I core (no CSR file, no traps).
                 w_dec_regwrite   = 1'b0;
                 w_dec_aluop      = LP_ALU_ADD;
                 w_dec_wbsel      = LP_WB_ALU;
             end
         endcase
     end
-
-    // Shift-immediate instructions must not sign-extend the shamt field into
-    // operands: the ALU already uses only op_b[4:0], so w_imm_i is safe here.
 
     // -------------------------------------------------------------------------
     // Register file
@@ -269,6 +269,7 @@ module rv32i_core (
 
     rv32i_regfile u_regfile (
         .i_clk       (i_clk),
+        .i_resetn    (i_resetn),
         .i_rs1_addr  (w_rs1),
         .o_rs1_data  (w_rs1_data),
         .i_rs2_addr  (w_rs2),
@@ -334,7 +335,21 @@ module rv32i_core (
     wire [31:0] w_jalr_target = {w_alu_result[31:1], 1'b0};
     wire [31:0] w_br_target   = reg_idex_jalr ? w_jalr_target : w_pc_plus_imm;
 
-    wire w_br_taken = reg_idex_valid &&
+    // -------------------------------------------------------------------------
+    // Hazards (split front/back stalls prevent load-use deadlock & ra loss)
+    // -------------------------------------------------------------------------
+    wire w_load_use = reg_idex_valid && reg_idex_memread &&
+                      (reg_idex_rd != 5'd0) && reg_ifid_valid &&
+                      ((reg_idex_rd == w_rs1) || (reg_idex_rd == w_rs2));
+
+    wire w_mem_busy = reg_exmem_valid &&
+                      (reg_exmem_memread || reg_exmem_memwrite) && !reg_mem_done;
+
+    wire w_stall_back  = w_mem_busy;
+    wire w_stall_front = w_mem_busy || w_load_use;
+
+    // Suppress redirect while MEM stage is stalled so JAL/JALR still writes ra
+    wire w_br_taken = !w_stall_back && reg_idex_valid &&
                       (reg_idex_jump || (reg_idex_branch && w_br_cond));
 
     // -------------------------------------------------------------------------
@@ -373,15 +388,15 @@ module rv32i_core (
 
     always @(*) begin : p_load_byte
         case (reg_memwb_addr_lsb)
-            2'd0:    w_load_byte = i_dmem_rdata[7:0];
-            2'd1:    w_load_byte = i_dmem_rdata[15:8];
-            2'd2:    w_load_byte = i_dmem_rdata[23:16];
-            default: w_load_byte = i_dmem_rdata[31:24];
+            2'd0:    w_load_byte = reg_memwb_rdata[7:0];
+            2'd1:    w_load_byte = reg_memwb_rdata[15:8];
+            2'd2:    w_load_byte = reg_memwb_rdata[23:16];
+            default: w_load_byte = reg_memwb_rdata[31:24];
         endcase
     end
 
-    assign w_load_half = reg_memwb_addr_lsb[1] ? i_dmem_rdata[31:16]
-                                               : i_dmem_rdata[15:0];
+    assign w_load_half = reg_memwb_addr_lsb[1] ? reg_memwb_rdata[31:16]
+                                               : reg_memwb_rdata[15:0];
 
     always @(*) begin : p_load_ext
         case (reg_memwb_funct3)
@@ -389,36 +404,27 @@ module rv32i_core (
             3'b001: w_load_data = {{16{w_load_half[15]}}, w_load_half};   // LH
             3'b100: w_load_data = {24'd0, w_load_byte};                   // LBU
             3'b101: w_load_data = {16'd0, w_load_half};                   // LHU
-            default: w_load_data = i_dmem_rdata;                          // LW
+            default: w_load_data = reg_memwb_rdata;                       // LW
         endcase
     end
 
     assign w_wb_data = (reg_memwb_wbsel == LP_WB_MEM) ? w_load_data :
                        (reg_memwb_wbsel == LP_WB_PC4) ? reg_memwb_pc4 :
-                                        reg_memwb_result;
+                                                        reg_memwb_result;
 
-    // -------------------------------------------------------------------------
-    // Hazards
-    // -------------------------------------------------------------------------
-    wire w_load_use = reg_idex_valid && reg_idex_memread &&
-                      (reg_idex_rd != 5'd0) && reg_ifid_valid &&
-                      ((reg_idex_rd == w_rs1) || (reg_idex_rd == w_rs2));
-
-    wire w_mem_busy = reg_exmem_valid &&
-                      (reg_exmem_memread || reg_exmem_memwrite) && !reg_mem_done;
-
-    wire w_stall_all = w_load_use || w_mem_busy;
+    assign o_instr_retired = reg_memwb_valid;
 
     // -------------------------------------------------------------------------
     // IF stage control
     // -------------------------------------------------------------------------
-    wire w_if_start = !reg_if_busy && !w_stall_all && !reg_fbuf_valid && !reg_discard;
+    wire w_if_start = !reg_if_busy && !w_stall_front && !reg_fbuf_valid &&
+                      !reg_discard && !w_br_taken;
 
     assign o_imem_req  = reg_if_busy || w_if_start;
     assign o_imem_addr = reg_pc;
 
     // -------------------------------------------------------------------------
-    // Sequential pipeline
+    // Sequential pipeline (async reset i_resetn + sync watchdog i_soft_rst)
     // -------------------------------------------------------------------------
     always @(posedge i_clk or negedge i_resetn) begin : p_pipeline
         if (!i_resetn) begin
@@ -433,25 +439,25 @@ module rv32i_core (
             reg_ifid_instr    <= 32'd0;
             reg_ifid_pc       <= 32'd0;
 
-            reg_idex_valid    <= 1'b0;
-            reg_idex_pc       <= 32'd0;
-            reg_idex_rs1_data <= 32'd0;
-            reg_idex_rs2_data <= 32'd0;
-            reg_idex_rs1      <= 5'd0;
-            reg_idex_rs2      <= 5'd0;
-            reg_idex_rd       <= 5'd0;
-            reg_idex_imm      <= 32'd0;
-            reg_idex_funct3   <= 3'd0;
+            reg_idex_valid      <= 1'b0;
+            reg_idex_pc         <= 32'd0;
+            reg_idex_rs1_data   <= 32'd0;
+            reg_idex_rs2_data   <= 32'd0;
+            reg_idex_rs1        <= 5'd0;
+            reg_idex_rs2        <= 5'd0;
+            reg_idex_rd         <= 5'd0;
+            reg_idex_imm        <= 32'd0;
+            reg_idex_funct3     <= 3'd0;
             reg_idex_alusrc_pc  <= 1'b0;
             reg_idex_alusrc_imm <= 1'b0;
-            reg_idex_aluop    <= 4'd0;
-            reg_idex_regwrite <= 1'b0;
-            reg_idex_memread  <= 1'b0;
-            reg_idex_memwrite <= 1'b0;
-            reg_idex_branch   <= 1'b0;
-            reg_idex_jump     <= 1'b0;
-            reg_idex_jalr     <= 1'b0;
-            reg_idex_wbsel    <= 2'd0;
+            reg_idex_aluop      <= 4'd0;
+            reg_idex_regwrite   <= 1'b0;
+            reg_idex_memread    <= 1'b0;
+            reg_idex_memwrite   <= 1'b0;
+            reg_idex_branch     <= 1'b0;
+            reg_idex_jump       <= 1'b0;
+            reg_idex_jalr       <= 1'b0;
+            reg_idex_wbsel      <= 2'd0;
 
             reg_exmem_valid      <= 1'b0;
             reg_exmem_result     <= 32'd0;
@@ -472,13 +478,33 @@ module rv32i_core (
             reg_memwb_addr_lsb <= 2'd0;
             reg_memwb_regwrite <= 1'b0;
             reg_memwb_wbsel    <= 2'd0;
+            reg_memwb_rdata    <= 32'd0;
 
             reg_mem_done      <= 1'b0;
+        end else if (i_soft_rst) begin
+            reg_pc             <= 32'd0;
+            reg_if_busy        <= 1'b0;
+            reg_discard        <= 1'b0;
+            reg_fbuf_valid     <= 1'b0;
+            reg_ifid_valid     <= 1'b0;
+            reg_idex_valid     <= 1'b0;
+            reg_idex_regwrite  <= 1'b0;
+            reg_idex_memread   <= 1'b0;
+            reg_idex_memwrite  <= 1'b0;
+            reg_idex_branch    <= 1'b0;
+            reg_idex_jump      <= 1'b0;
+            reg_exmem_valid    <= 1'b0;
+            reg_exmem_regwrite <= 1'b0;
+            reg_exmem_memread  <= 1'b0;
+            reg_exmem_memwrite <= 1'b0;
+            reg_memwb_valid    <= 1'b0;
+            reg_memwb_regwrite <= 1'b0;
+            reg_mem_done       <= 1'b0;
         end else begin
             // -----------------------------------------------------------------
             // MEM/WB <- EX/MEM
             // -----------------------------------------------------------------
-            if (!w_stall_all) begin
+            if (!w_stall_back) begin
                 reg_memwb_valid    <= reg_exmem_valid;
                 reg_memwb_result   <= reg_exmem_result;
                 reg_memwb_pc4      <= reg_exmem_pc4;
@@ -487,12 +513,15 @@ module rv32i_core (
                 reg_memwb_addr_lsb <= reg_exmem_result[1:0];
                 reg_memwb_regwrite <= reg_exmem_regwrite;
                 reg_memwb_wbsel    <= reg_exmem_wbsel;
+            end else begin
+                reg_memwb_valid    <= 1'b0;
+                reg_memwb_regwrite <= 1'b0;
             end
 
             // -----------------------------------------------------------------
             // EX/MEM <- EX
             // -----------------------------------------------------------------
-            if (!w_stall_all) begin
+            if (!w_stall_back) begin
                 reg_exmem_valid      <= reg_idex_valid;
                 reg_exmem_result     <= w_alu_result;
                 reg_exmem_store_data <= w_op_b;
@@ -506,53 +535,69 @@ module rv32i_core (
             end
 
             // -----------------------------------------------------------------
-            // ID/EX <- ID (suppressed on redirect: the fetched instruction dies)
+            // ID/EX <- ID (bubble on branch redirect or load-use interlock)
             // -----------------------------------------------------------------
-            if (!w_stall_all && !w_br_taken) begin
-                reg_idex_valid      <= reg_ifid_valid;
-                reg_idex_pc         <= reg_ifid_pc;
-                reg_idex_rs1_data   <= w_rs1_data;
-                reg_idex_rs2_data   <= w_rs2_data;
-                reg_idex_rs1        <= w_rs1;
-                reg_idex_rs2        <= w_rs2;
-                reg_idex_rd         <= w_rd;
-                reg_idex_imm        <= w_dec_imm;
-                reg_idex_funct3     <= w_funct3;
-                reg_idex_alusrc_pc  <= w_dec_alusrc_pc;
-                reg_idex_alusrc_imm <= w_dec_alusrc_imm;
-                reg_idex_aluop      <= w_dec_aluop;
-                reg_idex_regwrite   <= w_dec_regwrite;
-                reg_idex_memread    <= w_dec_memread;
-                reg_idex_memwrite   <= w_dec_memwrite;
-                reg_idex_branch     <= w_dec_branch;
-                reg_idex_jump       <= w_dec_jump;
-                reg_idex_jalr       <= w_dec_jalr;
-                reg_idex_wbsel      <= w_dec_wbsel;
+            if (!w_stall_back) begin
+                if (w_br_taken || w_load_use) begin
+                    reg_idex_valid    <= 1'b0;
+                    reg_idex_regwrite <= 1'b0;
+                    reg_idex_memread  <= 1'b0;
+                    reg_idex_memwrite <= 1'b0;
+                    reg_idex_branch   <= 1'b0;
+                    reg_idex_jump     <= 1'b0;
+                end else begin
+                    reg_idex_valid      <= reg_ifid_valid;
+                    reg_idex_pc         <= reg_ifid_pc;
+                    reg_idex_rs1_data   <= w_rs1_data;
+                    reg_idex_rs2_data   <= w_rs2_data;
+                    reg_idex_rs1        <= w_rs1;
+                    reg_idex_rs2        <= w_rs2;
+                    reg_idex_rd         <= w_rd;
+                    reg_idex_imm        <= w_dec_imm;
+                    reg_idex_funct3     <= w_funct3;
+                    reg_idex_alusrc_pc  <= w_dec_alusrc_pc;
+                    reg_idex_alusrc_imm <= w_dec_alusrc_imm;
+                    reg_idex_aluop      <= w_dec_aluop;
+                    reg_idex_regwrite   <= w_dec_regwrite;
+                    reg_idex_memread    <= w_dec_memread;
+                    reg_idex_memwrite   <= w_dec_memwrite;
+                    reg_idex_branch     <= w_dec_branch;
+                    reg_idex_jump       <= w_dec_jump;
+                    reg_idex_jalr       <= w_dec_jalr;
+                    reg_idex_wbsel      <= w_dec_wbsel;
+                end
             end
 
             // -----------------------------------------------------------------
             // IF / redirect / fetch buffer
             // -----------------------------------------------------------------
             if (w_br_taken) begin
-                reg_pc          <= w_br_target;
-                reg_ifid_valid  <= 1'b0;
-                reg_idex_valid  <= 1'b0;
-                reg_fbuf_valid  <= 1'b0;
+                reg_pc         <= w_br_target;
+                reg_ifid_valid <= 1'b0;
+                reg_fbuf_valid <= 1'b0;
                 if (reg_if_busy) begin
                     if (i_imem_ready) begin
-                        reg_if_busy <= 1'b0;   // response consumed and dropped
+                        reg_if_busy <= 1'b0;
+                        reg_discard <= 1'b0;
                     end else begin
-                        reg_discard <= 1'b1;   // drop it when it arrives
+                        reg_discard <= 1'b1;
                     end
                 end
             end else begin
-                // A response that arrived while the pipeline was frozen is kept
-                // in the 1-entry fetch buffer.
-                if (reg_fbuf_valid && !w_stall_all) begin
+                // Feed IF/ID cleanly (single consumption, no double-execution)
+                if (reg_fbuf_valid && !w_stall_front) begin
                     reg_ifid_valid <= 1'b1;
                     reg_ifid_instr <= reg_fbuf_instr;
                     reg_ifid_pc    <= reg_fbuf_pc;
                     reg_fbuf_valid <= 1'b0;
+                end else if (!w_stall_front) begin
+                    if (reg_if_busy && i_imem_ready && !reg_discard) begin
+                        reg_ifid_valid <= 1'b1;
+                        reg_ifid_instr <= i_imem_rdata;
+                        reg_ifid_pc    <= reg_pc;
+                    end else begin
+                        reg_ifid_valid <= 1'b0;
+                    end
                 end
 
                 if (reg_if_busy && i_imem_ready) begin
@@ -561,14 +606,10 @@ module rv32i_core (
                         reg_discard <= 1'b0;
                     end else begin
                         reg_pc <= reg_pc + 32'd4;
-                        if (w_stall_all) begin
+                        if (w_stall_front) begin
                             reg_fbuf_valid <= 1'b1;
                             reg_fbuf_instr <= i_imem_rdata;
                             reg_fbuf_pc    <= reg_pc;
-                        end else begin
-                            reg_ifid_valid <= 1'b1;
-                            reg_ifid_instr <= i_imem_rdata;
-                            reg_ifid_pc    <= reg_pc;
                         end
                     end
                 end
@@ -579,12 +620,13 @@ module rv32i_core (
             end
 
             // -----------------------------------------------------------------
-            // Data memory completion flag
+            // Data memory completion flag and data capture
             // -----------------------------------------------------------------
             if (i_dmem_ready) begin
-                reg_mem_done <= 1'b1;
+                reg_memwb_rdata <= i_dmem_rdata;
+                reg_mem_done    <= 1'b1;
             end else if (!w_mem_busy) begin
-                reg_mem_done <= 1'b0;
+                reg_mem_done    <= 1'b0;
             end
         end
     end

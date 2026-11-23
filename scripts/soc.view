@@ -1,55 +1,64 @@
 # ==============================================================================
-# soc.view - Innovus MMMC configuration for soc_top
-# ------------------------------------------------------------------------------
-# Sourced through `set init_mmmc_file` by run_innovus_soc.tcl.
-# run_innovus_soc.tcl exports PDK_ROOT and SOC_ROOT into the environment before
-# init_design, so this file has no hard-coded absolute path.
-#
-# Only the slow corner (1.0 V, 125 C) is available in GPDK45, therefore setup
-# and hold share the same analysis view.
+# soc.view - Two-Corner MMMC Configuration for Cadence Innovus
+# Project : SoC Physical Design Final Project (Cadence GPDK 45nm)
+# Corners : Setup -> slow_vdd1v0 (0.9V, 125C) + sram_2k_macro
+#           Hold  -> fast_vdd1v0 (1.1V,   0C) + sram_2k_macro
 # ==============================================================================
 
-if {![info exists ::env(PDK_ROOT)]} {
-    error "PDK_ROOT is not set - source scripts/run_innovus_soc.tcl instead"
-}
-if {![info exists ::env(SOC_ROOT)]} {
-    error "SOC_ROOT is not set - source scripts/run_innovus_soc.tcl instead"
+if {[info exists ::env(PDK_ROOT)]} {
+    set _pdk $::env(PDK_ROOT)
+} elseif {[info exists ::env(PDK)]} {
+    set _pdk $::env(PDK)
+} else {
+    error "PDK_ROOT is not set - run via scripts/run_innovus_soc.tcl"
 }
 
-set _pdk $::env(PDK_ROOT)
-set _soc $::env(SOC_ROOT)
+if {[info exists ::env(SOC_ROOT)]} {
+    set _soc $::env(SOC_ROOT)
+} else {
+    set _soc [file normalize [file join [file dirname [info script]] ..]]
+}
 
-# 1. Library set: standard cells + SRAM hard macro
-create_library_set -name soc_lib_set \
+# 1. Library Sets
+create_library_set -name lib_slow \
     -timing [list \
         $_pdk/lib/slow_vdd1v0_basiccells.lib \
         $_pdk/lib/sram_2k_macro.lib]
 
-# 2. RC corner
-#    GPDK45 ships qrc/gpdk045.tch but Innovus 21.19 cannot decrypt it
-#    ("Failed to decrypt the file"), so no -qrc_tech is given and extraction
-#    runs with the technology file at low effort (see 03_signoff).
-create_rc_corner -name soc_rc_corner -T 125
+create_library_set -name lib_fast \
+    -timing [list \
+        $_pdk/lib/fast_vdd1v0_basicCells.lib \
+        $_pdk/lib/sram_2k_macro.lib]
 
-# 3. Delay corner
-create_delay_corner -name soc_delay_corner \
-    -library_set {soc_lib_set} \
-    -rc_corner   {soc_rc_corner}
+# 2. RC Corners
+create_rc_corner -name rc_worst -T 125
+create_rc_corner -name rc_best  -T 0
 
-# 4. Constraint mode: SDC written back by Genus, fallback to the source SDC
+# 3. Delay Corners
+create_delay_corner -name delay_corner_slow \
+    -library_set {lib_slow} \
+    -rc_corner   {rc_worst}
+
+create_delay_corner -name delay_corner_fast \
+    -library_set {lib_fast} \
+    -rc_corner   {rc_best}
+
+# 4. Constraint Mode
 set _sdc $_soc/outputs/soc_syn.sdc
 if {![file exists $_sdc]} {
     set _sdc $_soc/sdc/soc.sdc
 }
 puts "\[soc.view\] constraint file: $_sdc"
 
-create_constraint_mode -name soc_constraint_mode -sdc_files [list $_sdc]
+create_constraint_mode -name mode_func -sdc_files [list $_sdc]
 
-# 5. Analysis view
-create_analysis_view -name soc_slow_view \
-    -delay_corner    {soc_delay_corner} \
-    -constraint_mode {soc_constraint_mode}
+# 5. Analysis Views (Setup Slow / Hold Fast)
+create_analysis_view -name view_setup \
+    -delay_corner    {delay_corner_slow} \
+    -constraint_mode {mode_func}
 
-set_analysis_view -setup {soc_slow_view} -hold {soc_slow_view}
+create_analysis_view -name view_hold \
+    -delay_corner    {delay_corner_fast} \
+    -constraint_mode {mode_func}
 
-# End of soc.view
+set_analysis_view -setup {view_setup} -hold {view_hold}

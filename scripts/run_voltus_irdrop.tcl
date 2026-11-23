@@ -36,6 +36,9 @@ catch { report_power -outfile $RPT/voltus_power.rpt }
 
 puts ">>> (VOLTUS) power pads from the actual die box"
 set box [dbGet top.fPlan.box]
+while {[llength $box] == 1 && [llength [lindex $box 0]] > 1} {
+    set box [lindex $box 0]
+}
 set bx1 [lindex $box 0]
 set by1 [lindex $box 1]
 set bx2 [lindex $box 2]

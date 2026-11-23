@@ -2,19 +2,13 @@
 # run_innovus_soc.tcl - Innovus RTL-to-GDSII flow for the RV32I SoC
 # Project : Chuyen de VM1 - Physical Design Final Project
 # Tech    : Cadence GPDK 45nm
-# Design  : soc_top (RV32I + sram_2k_macro + 4x4 systolic accel + timer/uart/gpio)
+# Design  : soc_top (RV32I + 2x sram_2k_macro + Mini-NPU + DMA + Periph/Sec)
 #
-# Usage (from the project root Final_Project_SoC_datdat/):
+# Usage (from Final_Project_SoC_datdat/):
 #     innovus -no_gui -files scripts/run_innovus_soc.tcl
-#
-# Prerequisite: outputs/soc_syn.v from scripts/run_genus_soc.tcl
-#
-# Stage checkpoints (DBS/):
-#     floorplan.enc -> powerplan.enc -> placement.enc -> cts.enc
-#     -> routed.enc -> signoff.enc
 # ==============================================================================
 
-set DESIGN  soc_top
+set DESIGN     soc_top
 set SCRIPT_DIR [file dirname [file normalize [info script]]]
 set SOC_ROOT   [file normalize [file join $SCRIPT_DIR ..]]
 set WORK       $SOC_ROOT/work_pnr
@@ -22,7 +16,6 @@ set DBS        $WORK/DBS
 set OUT_DIR    $SOC_ROOT/outputs
 set RPT_ROOT   $SOC_ROOT/reports/pnr
 
-# PDK discovery: $PDK (server), $PDK_ROOT, then the usual install points
 if {[info exists ::env(PDK)]} {
     set PDK_ROOT $::env(PDK)
 } elseif {[info exists ::env(PDK_ROOT)]} {
@@ -33,9 +26,6 @@ if {[info exists ::env(PDK)]} {
     set PDK_ROOT /home/s23520574/PDK_GPDK45
 }
 set ::env(PDK)      $PDK_ROOT
-set ::env(PDK_ROOT) $PDK_ROOT
-
-# The MMMC view is sourced by init_design and reads these two variables
 set ::env(PDK_ROOT) $PDK_ROOT
 set ::env(SOC_ROOT) $SOC_ROOT
 
@@ -57,86 +47,101 @@ puts "=============================================================="
 setMultiCpuUsage -localCpu 1   ;# licence is 1 CPU on vm1
 
 # ------------------------------------------------------------------------------
-# 1. init_design
+# 1. init_design (2-corner MMMC: Slow Setup + Fast Hold)
 # ------------------------------------------------------------------------------
-set init_verilog  $OUT_DIR/soc_syn.v
-set init_top_cell $DESIGN
-set init_lef_file [list \
+set init_verilog   $OUT_DIR/soc_syn.v
+set init_top_cell  $DESIGN
+set init_lef_file  [list \
     $PDK_ROOT/lef/gsclib045_tech.lef \
     $PDK_ROOT/lef/gsclib045_macro.lef \
     $PDK_ROOT/lef/sram_2k_macro.lef]
 set init_mmmc_file $SOC_ROOT/scripts/soc.view
-set init_pwr_net  VDD
-set init_gnd_net  VSS
+set init_pwr_net   VDD
+set init_gnd_net   VSS
 
 init_design
 report_clocks
 
 # ------------------------------------------------------------------------------
-# 2. Floorplan: die/core + hard macro placement
+# 2. Floorplan: die/core + Dual-SRAM Hard Macro Placement
 # ------------------------------------------------------------------------------
-# Target utilisation 55 %: the die is sized from the real netlist area so the
-# flow works both for 100 MHz and 200 MHz synthesis results.
+# Target utilisation 55 % leaves margin for CTS, hold buffers & ECO
 floorPlan -site CoreSite -r 1.0 0.55 15 15 15 15
 
 set core_box [dbGet top.fPlan.coreBox]
+while {[llength $core_box] == 1 && [llength [lindex $core_box 0]] > 1} {
+    set core_box [lindex $core_box 0]
+}
 set core_x1 [lindex $core_box 0]
 set core_y1 [lindex $core_box 1]
 set core_x2 [lindex $core_box 2]
 set core_y2 [lindex $core_box 3]
-puts "\[innovus\] core box = $core_box"
+puts "\[innovus\] core box = $core_x1 $core_y1 $core_x2 $core_y2"
 
-# Macro is 80 x 100 um, signal pins on its bottom edge (Metal3, y = 0..2 um).
-# Place it at the top-left of the core with R0 so the pins face the core.
+# Each sram_2k_macro is 80 x 100 um with signal pins on bottom edge (Metal3).
+# Place I-SRAM at Top-Left and D-SRAM at Top-Right (both R0 facing core).
 set MACRO_W 80.0
 set MACRO_H 100.0
-set mx [expr {$core_x1 + 10.0}]
-set my [expr {$core_y2 - 10.0 - $MACRO_H}]
-# snap to the CoreSite grid (0.2 x 1.71)
-set mx [expr {round($mx / 0.2)  * 0.2}]
-set my [expr {round($my / 1.71) * 1.71}]
 
-# Find the macro instance wherever synthesis left it in the hierarchy
-set macro_ptr [dbGet -p top.insts.cell.name sram_2k_macro]
-if {[llength $macro_ptr] == 0} {
-    error "sram_2k_macro instance not found in the netlist"
+set macro_ptrs [dbGet -p2 top.insts.cell.name sram_2k_macro]
+if {[llength $macro_ptrs] == 0} {
+    error "No sram_2k_macro instances found in netlist"
 }
-set macro_name [dbGet [lindex $macro_ptr 0].name]
-puts "\[innovus\] sram_2k_macro instance = $macro_name"
 
-placeInstance $macro_name $mx $my -fixed -orientation R0
-addHaloToBlock 5 5 5 5 $macro_name
-createPlaceBlockage -type hard \
-    -box [list $mx $my [expr {$mx + $MACRO_W}] [expr {$my + $MACRO_H}]] \
-    -name SRAM_MACRO_BLOCK
-puts "\[innovus\] sram_2k_macro placed at ($mx, $my) R0"
+set idx 0
+foreach ptr $macro_ptrs {
+    set m_name [dbGet $ptr.name]
+    if {[llength $macro_ptrs] >= 2} {
+        if {[string match "*isram*" $m_name] || ($idx == 0 && ![string match "*dsram*" $m_name])} {
+            set mx [expr {$core_x1 + 10.0}]
+        } else {
+            set mx [expr {$core_x2 - 10.0 - $MACRO_W}]
+        }
+    } else {
+        set mx [expr {$core_x1 + 10.0}]
+    }
+    set my [expr {$core_y2 - 10.0 - $MACRO_H}]
+    # Snap to CoreSite grid (0.2 x 1.71)
+    set mx [expr {round($mx / 0.2)  * 0.2}]
+    set my [expr {round($my / 1.71) * 1.71}]
 
-# I/O pins
-editPin -pin {i_clk i_resetn i_uart_rxd} -edge 0 -spreadType SIDE -layer 3
-editPin -pin {i_gpio_in[*]}                 -edge 1 -spreadType SIDE -layer 3
-editPin -pin {o_uart_txd o_gpio_out[*] o_gpio_oe[*]} -edge 2 -spreadType SIDE -layer 3
+    placeInstance $m_name [list $mx $my] R0 -fixed
+    addHaloToBlock 5 5 5 5 $m_name
+    createPlaceBlockage -type hard \
+        -box [list $mx $my [expr {$mx + $MACRO_W}] [expr {$my + $MACRO_H}]] \
+        -name "SRAM_MACRO_BLOCK_$idx"
+    puts "\[innovus\] Macro #$idx ($m_name) placed at ($mx, $my) R0 with 5um halo"
+    incr idx
+}
+
+# I/O pins spread across all 4 edges on Metal3
+editPin -pin {i_clk i_resetn i_uart_rxd o_uart_txd o_wdt_rst} -edge 0 -spreadType SIDE -layer 3
+editPin -pin {i_gpio_in[*]}                                   -edge 1 -spreadType SIDE -layer 3
+editPin -pin {o_gpio_out[*] o_gpio_oe[*]}                     -edge 2 -spreadType SIDE -layer 3
+editPin -pin {o_spi_sclk o_spi_mosi i_spi_miso o_spi_cs_n}    -edge 3 -spreadType SIDE -layer 3
 
 saveDesign $DBS/floorplan.enc
 
 # ------------------------------------------------------------------------------
 # 3. Power planning (PDN)
 # ------------------------------------------------------------------------------
+clearGlobalNets
 globalNetConnect VDD -type pgpin -pin VDD -inst * -override
 globalNetConnect VSS -type pgpin -pin VSS -inst * -override
-globalNetConnect VDD -type net -net VDD
-globalNetConnect VSS -type net -net VSS
+globalNetConnect VDD -type tiehi -inst * -override
+globalNetConnect VSS -type tielo -inst * -override
 
-# 3a. Core ring on the two top metals (Metal10 vertical / Metal11 horizontal)
+# 3a. Core ring on top two thick metals (Metal10 vertical / Metal11 horizontal)
 addRing -nets {VDD VSS} -type core_rings -follow core \
     -layer {top Metal11 bottom Metal11 left Metal10 right Metal10} \
     -width 3.0 -spacing 1.5 -offset 2.0
 
-# 3b. Rings around the SRAM macro (Metal4 pins -> Metal5/6 ring -> core stripes)
+# 3b. Dedicated block rings around both SRAM macros
 addRing -nets {VDD VSS} -type block_rings -around each_block \
     -layer {top Metal5 bottom Metal5 left Metal6 right Metal6} \
     -width 2.0 -spacing 1.0 -offset 1.5
 
-# 3c. Power stripes: Metal8 vertical, Metal9 horizontal
+# 3c. Orthogonal Power Stripes: Metal8 vertical, Metal9 horizontal
 setAddStripeMode -stacked_via_top_layer Metal11
 setAddStripeMode -stacked_via_bottom_layer Metal8
 addStripe -nets {VDD VSS} -layer Metal8 -direction vertical \
@@ -144,13 +149,11 @@ addStripe -nets {VDD VSS} -layer Metal8 -direction vertical \
     -start_from left -start_offset 12.0 \
     -stacked_via_top_layer Metal11 -stacked_via_bottom_layer Metal7
 
-setAddStripeMode -stacked_via_top_layer Metal11
-setAddStripeMode -stacked_via_bottom_layer Metal8
 addStripe -nets {VDD VSS} -layer Metal9 -direction horizontal \
     -width 1.0 -spacing 0.6 -set_to_set_distance 25.0 \
     -start_from bottom -start_offset 12.0
 
-# 3d. Followpins for the standard-cell rails + macro pin connection
+# 3d. Standard-cell followpins + macro pin power connections
 sroute -connect {corePin blockPin floatingStripe} \
     -layerChangeRange {Metal1 Metal11} \
     -corePinTarget {firstRing} \
@@ -167,7 +170,7 @@ verify_drc -limit 1000 -report $RPT_ROOT/floorplan/pdn_drc.rpt
 saveDesign $DBS/powerplan.enc
 
 # ------------------------------------------------------------------------------
-# 4. Placement
+# 4. Placement & Pre-CTS Opt
 # ------------------------------------------------------------------------------
 setPlaceMode -place_design_floorplan_mode false
 setPlaceMode -place_global_cong_effort high
@@ -183,7 +186,7 @@ timeDesign -preCTS -expandedViews -outDir $RPT_ROOT/placement -prefix prects
 saveDesign $DBS/placement.enc
 
 # ------------------------------------------------------------------------------
-# 5. CTS (CCOpt) - balance the clock across CPU / accel / SRAM / peripherals
+# 5. Clock Tree Synthesis (CCOpt) & Post-CTS Closure
 # ------------------------------------------------------------------------------
 catch { set_ccopt_property target_skew 0.08 }
 catch { set_ccopt_property -net_type trunk target_max_trans 0.12 }
@@ -203,27 +206,31 @@ checkPlace -verbose > $RPT_ROOT/cts/checkPlace.rpt
 saveDesign $DBS/cts.enc
 
 # ------------------------------------------------------------------------------
-# 6. Routing (NanoRoute, timing + SI driven)
+# 6. NanoRoute (Timing + SI Driven) & Post-Route Closure
 # ------------------------------------------------------------------------------
 setAnalysisMode -analysisType onChipVariation -cppr both
 setNanoRouteMode -quiet -routeWithTimingDriven true
 setNanoRouteMode -quiet -routeWithSiDriven true
 setNanoRouteMode -quiet -routeSiEffort high
 setNanoRouteMode -quiet -drouteFixAntenna true
-setNanoRouteMode -quiet -drouteEndIteration 15
+setNanoRouteMode -quiet -drouteEndIteration 20
 
 routeDesign
 
 optDesign -postRoute
 optDesign -postRoute -hold
+catch { optDesign -postRoute -drv }
+
+# Export LEC-friendly netlist BEFORE inserting physical filler cells
+saveNetlist $OUT_DIR/${DESIGN}_pnr_lec.v
 
 addFiller -cell {FILL64 FILL32 FILL16 FILL8 FILL4 FILL2 FILL1} -prefix FILLER
 
-verifyGeometry -report $RPT_ROOT/route/geometry.rpt
+verify_drc -limit 1000 -report $RPT_ROOT/route/drc.rpt
 if {[catch { ecoRoute -fix_drc } err]} {
     puts "WARN: ecoRoute -fix_drc failed: $err"
 }
-verifyGeometry -report $RPT_ROOT/route/geometry_fixed.rpt
+verify_drc -limit 1000 -report $RPT_ROOT/route/drc_fixed.rpt
 verifyConnectivity -type all -report $RPT_ROOT/route/connectivity.rpt
 verifyProcessAntenna -reportfile $RPT_ROOT/route/antenna.rpt -error 1000
 
@@ -233,15 +240,16 @@ timeDesign -postRoute -hold -outDir $RPT_ROOT/route -prefix postroute_hold
 saveDesign $DBS/routed.enc
 
 # ------------------------------------------------------------------------------
-# 7. Sign-off: RC extraction, SPEF, STA, IR drop, GDSII
+# 7. Sign-off: RC Extraction, SPEF, OCV+SI STA, Rail Check, GDSII
 # ------------------------------------------------------------------------------
-# GPDK45 qrc/gpdk045.tch cannot be decrypted by Innovus 21.19 -> technology-file
-# based extraction at low effort (documented limitation, see README).
 setExtractRCMode -engine postRoute -effortLevel low
 extractRC
 rcOut -spef $OUT_DIR/$DESIGN.spef
 
-catch { setDelayCalMode -engine feDc -SIAware true }
+if {[catch { setDelayCalMode -engine aae -SIAware true } err]} {
+    puts "WARN: SI-aware AAE unavailable ($err), falling back to non-SI AAE"
+    catch { setDelayCalMode -engine aae -SIAware false }
+}
 setAnalysisMode -analysisType onChipVariation -cppr both
 
 timeDesign -postRoute -pathReports -drvReports -slackReports -numPaths 50 \
@@ -254,20 +262,16 @@ reportDensity > $RPT_ROOT/signoff/density.rpt
 report_power  -outfile $RPT_ROOT/signoff/power.rpt
 report_constraint -all_violators > $RPT_ROOT/signoff/constraint_violators.rpt
 
-# Voltus-style rail analysis (runs inside Innovus when the Voltus licence is
-# available; the GPDK45 kit has no .cl current library, so failure is expected
-# and reported as N/A instead of aborting the flow).
 if {[catch {
     set_default_switching_activity -input_activity 0.1 -global_activity 0.1
     set_power_analysis_mode -method static
     set_rail_analysis_mode -method static -accuracy hd
     analyze_rail VDD -type net -output $RPT_ROOT/signoff/rail_analysis
 } err]} {
-    puts "WARN: IR-drop/rail analysis not available: $err"
-    puts "WARN: record IR-drop as N/A (GPDK45 has no .cl current library)."
+    puts "WARN: IR-drop/rail analysis unavailable: $err (GPDK45 lacks .cl)"
 }
 
-# Physical netlist (with fillers) and GDSII
+# Physical netlist (with fillers) for GLS + DEF + GDSII
 catch {
     saveNetlist $OUT_DIR/${DESIGN}_final_pr.v \
         -includePhysicalCell {FILL64 FILL32 FILL16 FILL8 FILL4 FILL2 FILL1}
@@ -287,9 +291,11 @@ saveDesign $DBS/signoff.enc
 
 puts "=============================================================="
 puts ">>> INNOVUS DONE"
-puts ">>> Netlist : $OUT_DIR/${DESIGN}_final_pr.v"
-puts ">>> SPEF    : $OUT_DIR/$DESIGN.spef"
-puts ">>> GDSII   : $OUT_DIR/$DESIGN.gds"
-puts ">>> Reports : $RPT_ROOT"
+puts ">>> Netlist (GLS) : $OUT_DIR/${DESIGN}_final_pr.v"
+puts ">>> Netlist (LEC) : $OUT_DIR/${DESIGN}_pnr_lec.v"
+puts ">>> SPEF          : $OUT_DIR/$DESIGN.spef"
+puts ">>> DEF           : $OUT_DIR/${DESIGN}_final.def"
+puts ">>> GDSII         : $OUT_DIR/$DESIGN.gds"
+puts ">>> Reports       : $RPT_ROOT"
 puts "=============================================================="
 exit

@@ -3,17 +3,13 @@
 # Project : Chuyen de VM1 - Physical Design Final Project
 # Tech    : Cadence GPDK 45nm (slow_vdd1v0_basiccells + sram_2k_macro)
 # Usage   : genus -no_gui -files scripts/run_genus_soc.tcl
-#           (run from the project root, i.e. Final_Project_SoC_datdat/)
-# Outputs : outputs/soc_syn.v      gate-level netlist (macro instantiated)
-#           outputs/soc_syn.sdc    constraints written back by Genus
-#           reports/syn/*.rpt      area / timing / power / qor
+# Env vars:
+#   SOC_CLK_PERIOD : clock period in ns (default 10.0 = 100 MHz)
+#   SOC_ENABLE_ICG : set to 1 to insert ICG clock gating (TLATNTSCAX*)
 # ==============================================================================
 
 set DESIGN soc_top
 
-# ------------------------------------------------------------------------------
-# Path discovery (works from the project root or from work_syn/)
-# ------------------------------------------------------------------------------
 set SCRIPT_DIR [file dirname [file normalize [info script]]]
 set SOC_ROOT   [file normalize [file join $SCRIPT_DIR ..]]
 set WORK_SYN   $SOC_ROOT/work_syn
@@ -28,7 +24,6 @@ file mkdir $WORK_SYN
 file mkdir $OUT_DIR
 file mkdir $RPT_DIR
 
-# PDK discovery: $PDK (server), $PDK_ROOT, then the usual install points
 if {[info exists ::env(PDK)]} {
     set PDK_ROOT $::env(PDK)
 } elseif {[info exists ::env(PDK_ROOT)]} {
@@ -40,8 +35,6 @@ if {[info exists ::env(PDK)]} {
 }
 set ::env(PDK)      $PDK_ROOT
 set ::env(PDK_ROOT) $PDK_ROOT
-puts "\[genus\] SOC_ROOT = $SOC_ROOT"
-puts "\[genus\] PDK_ROOT = $PDK_ROOT"
 
 if {[info exists ::env(SOC_CLK_PERIOD)]} {
     set SOC_PERIOD $::env(SOC_CLK_PERIOD)
@@ -50,12 +43,21 @@ if {[info exists ::env(SOC_CLK_PERIOD)]} {
 }
 set SOC_FREQ [format %.1f [expr {1000.0 / $SOC_PERIOD}]]
 
+set ENABLE_ICG 0
+if {[info exists ::env(SOC_ENABLE_ICG)] && $::env(SOC_ENABLE_ICG) eq "1"} {
+    set ENABLE_ICG 1
+}
+
+puts "\[genus\] SOC_ROOT   = $SOC_ROOT"
+puts "\[genus\] PDK_ROOT   = $PDK_ROOT"
+puts "\[genus\] CLOCK      = $SOC_FREQ MHz ($SOC_PERIOD ns)"
+puts "\[genus\] ENABLE_ICG = $ENABLE_ICG"
+
 # ------------------------------------------------------------------------------
 # 1. Libraries and RTL
 # ------------------------------------------------------------------------------
 set_db / .init_lib_search_path [list $PDK_ROOT/lib]
 set_db / .init_hdl_search_path [list $SOC_ROOT]
-# Licence on vm1 is 1 CPU; turn off super-threading to avoid IPC socket deadlock
 catch { set_db / .super_thread_servers "" }
 catch { set_db / .auto_super_thread false }
 catch { set_db / .max_cpus 1 }
@@ -64,6 +66,12 @@ catch { set_db / .max_cpus_per_server 1 }
 read_libs [list \
     $PDK_ROOT/lib/slow_vdd1v0_basiccells.lib \
     $PDK_ROOT/lib/sram_2k_macro.lib]
+
+if {$ENABLE_ICG} {
+    catch { set_db [get_lib_cells TLATNTSCAX*] .dont_use false }
+    catch { set_db [get_lib_cells TLATNCAX*]   .dont_use false }
+    set_db / .lp_insert_clock_gating true
+}
 
 # Read the file list, skipping comments and blank lines
 set fp [open [file join $SOC_ROOT rtl filelist_soc.f] r]
@@ -86,11 +94,11 @@ check_design -unresolved
 # ------------------------------------------------------------------------------
 read_sdc [file join $SOC_ROOT sdc soc.sdc]
 
-# Set ideal network on asynchronous reset to prevent buffer tree bloating in Genus
+# Ideal network on async reset prevents buffer tree bloating
 catch { set_db [get_nets -of_objects [get_ports i_resetn]] .ideal_network true }
 
-# Protect hard macro instances from synthesis modifications
-catch { set_dont_touch [get_cells -hier *sram*] true }
+# Protect both sram_2k_macro hard macro instances
+catch { set_dont_touch [get_cells -hier *sram_macro*] true }
 
 # ------------------------------------------------------------------------------
 # 3. Synthesis: generic -> mapped -> optimised
@@ -117,27 +125,48 @@ catch { set_db write_vlog_unconnected_port_style none }
 # ------------------------------------------------------------------------------
 # 5. Reports
 # ------------------------------------------------------------------------------
-catch { redirect [file join $RPT_DIR area.rpt]        { report_area -detail } }
-catch { redirect [file join $RPT_DIR timing.rpt]      { report_timing -max_paths 20 } }
-catch { redirect [file join $RPT_DIR timing_hold.rpt] { report_timing -check_type hold } }
-catch { redirect [file join $RPT_DIR qor.rpt]         { report_qor } }
-catch { redirect [file join $RPT_DIR power.rpt]       { report_power } }
-catch { redirect [file join $RPT_DIR gates.rpt]       { report_gates } }
-catch { redirect [file join $RPT_DIR check.rpt]       { check_design -all } }
-catch { redirect [file join $RPT_DIR messages.rpt]    { report_messages } }
+catch { redirect [file join $RPT_DIR area.rpt]           { report_area -detail } }
+catch { redirect [file join $RPT_DIR timing.rpt]         { report_timing -max_paths 20 } }
+catch { redirect [file join $RPT_DIR timing_summary.rpt] { report_timing -path_type summary -max_paths 20 } }
+catch { redirect [file join $RPT_DIR timing_lint.rpt]    { report_timing -lint } }
+catch { redirect [file join $RPT_DIR qor.rpt]            { report_qor } }
+catch { redirect [file join $RPT_DIR power.rpt]          { report_power } }
+catch { redirect [file join $RPT_DIR gates.rpt]          { report_gates } }
+catch { redirect [file join $RPT_DIR check.rpt]          { check_design -all } }
+catch { redirect [file join $RPT_DIR messages.rpt]       { report_messages } }
+if {$ENABLE_ICG} {
+    catch { redirect [file join $RPT_DIR clock_gating.rpt] { report_clock_gating } }
+}
 
 # ------------------------------------------------------------------------------
 # 6. Netlist + SDC + handoff files
 # ------------------------------------------------------------------------------
-write_hdl -mapped > [file join $OUT_DIR soc_syn.v]
-write_sdc > [file join $OUT_DIR soc_syn.sdc]
+set out_v   [file join $OUT_DIR soc_syn.v]
+set out_sdc [file join $OUT_DIR soc_syn.sdc]
 
-# Area / timing summary in a single file (cited in the report)
+write_hdl -mapped > $out_v
+write_sdc > $out_sdc
+
+# Remove Genus-injected "-library slow_vdd1v0" on set_driving_cell so the
+# exported SDC works across both slow (setup) and fast (hold) MMMC corners.
+set sdc_in [open $out_sdc r]
+set sdc_txt [read $sdc_in]
+close $sdc_in
+regsub -all -- {-library\s+slow_vdd1v0\s+} $sdc_txt "" sdc_txt
+set sdc_out [open $out_sdc w]
+puts -nonewline $sdc_out $sdc_txt
+close $sdc_out
+
+if {$ENABLE_ICG} {
+    file copy -force $out_v   [file join $OUT_DIR soc_syn_icg.v]
+    file copy -force $out_sdc [file join $OUT_DIR soc_syn_icg.sdc]
+}
+
 redirect [file join $RPT_DIR synthesis_summary.rpt] {
     puts "=============================================================="
-    puts " SYNTHESIS SUMMARY - $DESIGN (GPDK45, slow 1.0V 125C)"
+    puts " SYNTHESIS SUMMARY - $DESIGN (GPDK45, slow 0.9V 125C)"
     puts "=============================================================="
-    puts "Clock target : $SOC_FREQ MHz (period $SOC_PERIOD ns)"
+    puts "Clock target : $SOC_FREQ MHz (period $SOC_PERIOD ns) | ICG=$ENABLE_ICG"
     puts ""
     report_area
     puts ""
@@ -145,7 +174,7 @@ redirect [file join $RPT_DIR synthesis_summary.rpt] {
 }
 
 puts "=============================================================="
-puts ">>> GENUS DONE: $OUT_DIR/soc_syn.v"
-puts ">>> Reports  : $RPT_DIR"
+puts ">>> GENUS DONE: $out_v"
+puts ">>> Reports   : $RPT_DIR"
 puts "=============================================================="
 exit

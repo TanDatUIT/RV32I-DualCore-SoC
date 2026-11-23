@@ -5,12 +5,9 @@
 //               (1024 x 32-bit, CEN/WEN active-low, no byte enables) to the
 //               SoC byte-enable write protocol.
 //
-//               * word write  : 1 macro cycle
-//               * read        : 1 macro cycle (Q valid the cycle after)
-//               * byte / half : read-modify-write, 3 macro cycles
-//
-//               This is the RTL answer to the "1W1R vs single-port macro"
-//               problem documented in the SRAM macro datasheet note.
+//               * read        : 2-cycle latency (LP_IDLE -> LP_RD_RSP)
+//               * word write  : 2-cycle latency (LP_IDLE -> LP_WR_RSP)
+//               * byte / half : 4-cycle read-modify-write
 // =============================================================================
 `default_nettype none
 
@@ -24,32 +21,31 @@ module sram_ctrl (
     input  wire [11:0] i_addr,
     input  wire [31:0] i_wdata,
 
-    output reg  [31:0] o_rdata,
-    output reg         o_ready
+    output wire [31:0] o_rdata,
+    output wire        o_ready
 );
 
-    localparam [2:0] LP_IDLE = 3'd0;   // waiting for a bus request
-    localparam [2:0] LP_ACC  = 3'd1;   // macro access cycle
-    localparam [2:0] LP_CAP  = 3'd2;   // read data capture
-    localparam [2:0] LP_MRG  = 3'd3;   // merge byte lanes for RMW
-    localparam [2:0] LP_MWR  = 3'd4;   // write merged word back
-    localparam [2:0] LP_DONE = 3'd5;   // response cycle
+    localparam [2:0] LP_IDLE    = 3'd0;
+    localparam [2:0] LP_RD_RSP  = 3'd1;
+    localparam [2:0] LP_WR_RSP  = 3'd2;
+    localparam [2:0] LP_RMW_MRG = 3'd3;
+    localparam [2:0] LP_RMW_WR  = 3'd4;
 
     reg [2:0]  reg_state;
     reg [9:0]  reg_addr;
     reg [31:0] reg_wdata;
     reg [3:0]  reg_be;
-    reg        reg_we;
     reg [31:0] reg_mdata;
 
-    wire w_word_write = reg_we && (reg_be == 4'b1111);
-    wire w_byte_write = reg_we && (reg_be != 4'b1111);
+    wire w_word_write = i_we && (i_be == 4'b1111);
+    wire w_byte_write = i_we && (i_be != 4'b1111);
 
-    // Macro control: read unless this is a full-word write.
-    wire w_macro_cen = (reg_state != LP_IDLE) && (reg_state != LP_DONE);
-    wire w_macro_wen = ((reg_state == LP_ACC) && w_word_write) ? 1'b0 :
-                       (reg_state == LP_MWR) ? 1'b0 : 1'b1;
-    wire [31:0] w_macro_d = (reg_state == LP_MWR) ? reg_mdata : reg_wdata;
+    wire        w_macro_cen = ((reg_state == LP_IDLE) && i_req) ||
+                              (reg_state == LP_RMW_WR);
+    wire        w_macro_wen = ((reg_state == LP_IDLE) && i_req && w_word_write) ? 1'b0 :
+                              (reg_state == LP_RMW_WR) ? 1'b0 : 1'b1;
+    wire [9:0]  w_macro_a   = (reg_state == LP_RMW_WR) ? reg_addr  : i_addr[11:2];
+    wire [31:0] w_macro_d   = (reg_state == LP_RMW_WR) ? reg_mdata : i_wdata;
 
     wire [31:0] w_macro_q;
 
@@ -57,12 +53,12 @@ module sram_ctrl (
         .CLK (i_clk),
         .CEN (~w_macro_cen),
         .WEN (w_macro_wen),
-        .A   (reg_addr),
+        .A   (w_macro_a),
         .D   (w_macro_d),
         .Q   (w_macro_q)
     );
 
-    // Byte-lane merge: insert the new bytes into the word read from the macro.
+    // Byte-lane merge for sub-word RMW
     reg [31:0] w_merged;
     always @(*) begin : p_merge
         w_merged = w_macro_q;
@@ -72,61 +68,50 @@ module sram_ctrl (
         if (reg_be[3]) w_merged[31:24] = reg_wdata[31:24];
     end
 
+    assign o_ready = (reg_state == LP_RD_RSP) || (reg_state == LP_WR_RSP);
+    assign o_rdata = (reg_state == LP_RD_RSP) ? w_macro_q : 32'd0;
+
     always @(posedge i_clk or negedge i_resetn) begin : p_sram_ctrl
         if (!i_resetn) begin
-            reg_state  <= LP_IDLE;
-            reg_addr   <= 10'd0;
-            reg_wdata  <= 32'd0;
-            reg_be     <= 4'd0;
-            reg_we     <= 1'b0;
-            reg_mdata  <= 32'd0;
-            o_rdata    <= 32'd0;
-            o_ready    <= 1'b0;
+            reg_state <= LP_IDLE;
+            reg_addr  <= 10'd0;
+            reg_wdata <= 32'd0;
+            reg_be    <= 4'd0;
+            reg_mdata <= 32'd0;
         end else begin
-            o_ready <= 1'b0;
-
             case (reg_state)
                 LP_IDLE: begin
                     if (i_req) begin
                         reg_addr  <= i_addr[11:2];
                         reg_wdata <= i_wdata;
                         reg_be    <= i_be;
-                        reg_we    <= i_we;
-                        reg_state <= LP_ACC;
+                        if (!i_we) begin
+                            reg_state <= LP_RD_RSP;
+                        end else if (w_word_write) begin
+                            reg_state <= LP_WR_RSP;
+                        end else if (w_byte_write) begin
+                            reg_state <= LP_RMW_MRG;
+                        end else begin
+                            reg_state <= LP_WR_RSP;
+                        end
                     end
                 end
 
-                LP_ACC: begin
-                    if (!reg_we) begin
-                        reg_state <= LP_CAP;          // read in flight
-                    end else if (w_word_write) begin
-                        reg_state <= LP_DONE;         // write commits on this edge
-                    end else if (w_byte_write) begin
-                        reg_state <= LP_MRG;          // RMW: read first
-                    end else begin
-                        reg_state <= LP_DONE;
-                    end
-                end
-
-                LP_CAP: begin
-                    o_rdata   <= w_macro_q;
-                    o_ready   <= 1'b1;
+                LP_RD_RSP: begin
                     reg_state <= LP_IDLE;
                 end
 
-                LP_MRG: begin
+                LP_WR_RSP: begin
+                    reg_state <= LP_IDLE;
+                end
+
+                LP_RMW_MRG: begin
                     reg_mdata <= w_merged;
-                    reg_state <= LP_MWR;
+                    reg_state <= LP_RMW_WR;
                 end
 
-                LP_MWR: begin
-                    reg_state <= LP_DONE;
-                end
-
-                LP_DONE: begin
-                    o_rdata   <= reg_mdata;
-                    o_ready   <= 1'b1;
-                    reg_state <= LP_IDLE;
+                LP_RMW_WR: begin
+                    reg_state <= LP_WR_RSP;
                 end
 
                 default: reg_state <= LP_IDLE;
