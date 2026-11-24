@@ -1,16 +1,18 @@
 // =============================================================================
 // Module      : soc_top
 // Project     : SoC Physical Design Final Project (Cadence GPDK 45nm)
-// Description : Top-level SoC for RTL-to-GDSII flow and UVM verification.
+// Description : Top-level Dual-Core RV32I SoC for RTL-to-GDSII & UVM.
 //
-//   * Master CPU  : rv32i_core (5-stage RV32I, Harvard I/D ports, soft reset)
-//   * DMA Master  : soc_dma (32-bit word transfer engine)
-//   * Interconnect: soc_bus (2-channel Harvard + multi-master + boot lock)
-//   * Memory      : 2x sram_2k_macro (4KB I-SRAM + 4KB D-SRAM = 8KB total)
+//   * Master CPU0 : rv32i_core (5-stage RV32I, Hart ID 0, reset PC 0x0000_0000)
+//   * Master CPU1 : rv32i_core (5-stage RV32I, Hart ID 1, programmable boot PC)
+//   * Master DMA  : soc_dma (32-bit word transfer engine, ID 2)
+//   * Interconnect: soc_bus (Dual-Channel Harvard + 3-Master Round-Robin)
+//   * Memory      : 2x sram_2k_macro (4KB Shared I-SRAM + 4KB Shared D-SRAM)
 //   * Mini-NPU    : 4x4 systolic MAC array + ReLU/shift/INT8 clamp post-proc
 //   * Security    : HW CRC32 (IEEE 802.3) + Boot Write-Lock + Watchdog Timer
+//   * SMP / IPC   : HART_ID, Atomic HW Spinlock, Bidirectional Mailbox
 //   * Peripherals : Timer, UART (8N1), GPIO (16-bit), SPI Master (4 modes)
-//   * Perf Mon    : Hardware MCYCLE / MINSTRET counters in soc_sysctrl
+//   * Perf Mon    : Hardware MCYCLE / MINSTRET0 / MINSTRET1 in soc_sysctrl
 //
 // Clock domain  : single `i_clk` (100 MHz target)
 // Reset         : asynchronous, active-low `i_resetn`
@@ -42,20 +44,35 @@ module soc_top #(
     output wire        o_wdt_rst
 );
 
-    // CPU <-> bus
-    wire        w_cpu_imem_req;
-    wire [31:0] w_cpu_imem_addr;
-    wire [31:0] w_cpu_imem_rdata;
-    wire        w_cpu_imem_ready;
+    // CPU0 <-> bus
+    wire        w_cpu0_imem_req;
+    wire [31:0] w_cpu0_imem_addr;
+    wire [31:0] w_cpu0_imem_rdata;
+    wire        w_cpu0_imem_ready;
 
-    wire        w_cpu_dmem_req;
-    wire        w_cpu_dmem_we;
-    wire [3:0]  w_cpu_dmem_be;
-    wire [31:0] w_cpu_dmem_addr;
-    wire [31:0] w_cpu_dmem_wdata;
-    wire [31:0] w_cpu_dmem_rdata;
-    wire        w_cpu_dmem_ready;
-    wire        w_instr_retired;
+    wire        w_cpu0_dmem_req;
+    wire        w_cpu0_dmem_we;
+    wire [3:0]  w_cpu0_dmem_be;
+    wire [31:0] w_cpu0_dmem_addr;
+    wire [31:0] w_cpu0_dmem_wdata;
+    wire [31:0] w_cpu0_dmem_rdata;
+    wire        w_cpu0_dmem_ready;
+    wire        w_instr_retired0;
+
+    // CPU1 <-> bus
+    wire        w_cpu1_imem_req;
+    wire [31:0] w_cpu1_imem_addr;
+    wire [31:0] w_cpu1_imem_rdata;
+    wire        w_cpu1_imem_ready;
+
+    wire        w_cpu1_dmem_req;
+    wire        w_cpu1_dmem_we;
+    wire [3:0]  w_cpu1_dmem_be;
+    wire [31:0] w_cpu1_dmem_addr;
+    wire [31:0] w_cpu1_dmem_wdata;
+    wire [31:0] w_cpu1_dmem_rdata;
+    wire        w_cpu1_dmem_ready;
+    wire        w_instr_retired1;
 
     // DMA master <-> bus
     wire        w_dma_m_req;
@@ -66,10 +83,13 @@ module soc_top #(
     wire [31:0] w_dma_m_rdata;
     wire        w_dma_m_ready;
 
-    // Security / lifecycle wires
+    // Security / lifecycle / SMP control wires
     wire        w_boot_lock;
     wire        w_boot_lock_viol;
     wire        w_wdt_rst;
+    wire        w_core1_rst;
+    wire [31:0] w_core1_boot_pc;
+    wire [1:0]  w_sys_master_id;
 
     // Bus <-> slaves
     wire        w_isram_req;
@@ -147,43 +167,77 @@ module soc_top #(
     assign o_wdt_rst = w_wdt_rst;
 
     // -------------------------------------------------------------------------
-    // Master 0: RV32I CPU
+    // Master 0: RV32I CPU0 (Hart 0 - primary boot core)
     // -------------------------------------------------------------------------
-    rv32i_core u_cpu (
+    rv32i_core u_cpu0 (
         .i_clk           (i_clk),
         .i_resetn        (i_resetn),
         .i_soft_rst      (w_wdt_rst),
-        .o_imem_req      (w_cpu_imem_req),
-        .o_imem_addr     (w_cpu_imem_addr),
-        .i_imem_rdata    (w_cpu_imem_rdata),
-        .i_imem_ready    (w_cpu_imem_ready),
-        .o_dmem_req      (w_cpu_dmem_req),
-        .o_dmem_we       (w_cpu_dmem_we),
-        .o_dmem_be       (w_cpu_dmem_be),
-        .o_dmem_addr     (w_cpu_dmem_addr),
-        .o_dmem_wdata    (w_cpu_dmem_wdata),
-        .i_dmem_rdata    (w_cpu_dmem_rdata),
-        .i_dmem_ready    (w_cpu_dmem_ready),
-        .o_instr_retired (w_instr_retired)
+        .i_boot_pc       (32'd0),
+        .o_imem_req      (w_cpu0_imem_req),
+        .o_imem_addr     (w_cpu0_imem_addr),
+        .i_imem_rdata    (w_cpu0_imem_rdata),
+        .i_imem_ready    (w_cpu0_imem_ready),
+        .o_dmem_req      (w_cpu0_dmem_req),
+        .o_dmem_we       (w_cpu0_dmem_we),
+        .o_dmem_be       (w_cpu0_dmem_be),
+        .o_dmem_addr     (w_cpu0_dmem_addr),
+        .o_dmem_wdata    (w_cpu0_dmem_wdata),
+        .i_dmem_rdata    (w_cpu0_dmem_rdata),
+        .i_dmem_ready    (w_cpu0_dmem_ready),
+        .o_instr_retired (w_instr_retired0)
     );
 
     // -------------------------------------------------------------------------
-    // System Bus (Harvard + Multi-Master Arbiter)
+    // Master 1: RV32I CPU1 (Hart 1 - secondary worker core)
+    // -------------------------------------------------------------------------
+    rv32i_core u_cpu1 (
+        .i_clk           (i_clk),
+        .i_resetn        (i_resetn),
+        .i_soft_rst      (w_core1_rst),
+        .i_boot_pc       (w_core1_boot_pc),
+        .o_imem_req      (w_cpu1_imem_req),
+        .o_imem_addr     (w_cpu1_imem_addr),
+        .i_imem_rdata    (w_cpu1_imem_rdata),
+        .i_imem_ready    (w_cpu1_imem_ready),
+        .o_dmem_req      (w_cpu1_dmem_req),
+        .o_dmem_we       (w_cpu1_dmem_we),
+        .o_dmem_be       (w_cpu1_dmem_be),
+        .o_dmem_addr     (w_cpu1_dmem_addr),
+        .o_dmem_wdata    (w_cpu1_dmem_wdata),
+        .i_dmem_rdata    (w_cpu1_dmem_rdata),
+        .i_dmem_ready    (w_cpu1_dmem_ready),
+        .o_instr_retired (w_instr_retired1)
+    );
+
+    // -------------------------------------------------------------------------
+    // System Bus (Dual-Channel Harvard + 3-Master Round-Robin Arbiter)
     // -------------------------------------------------------------------------
     soc_bus u_bus (
         .i_clk            (i_clk),
         .i_resetn         (i_resetn),
-        .i_imem_req       (w_cpu_imem_req),
-        .i_imem_addr      (w_cpu_imem_addr),
-        .o_imem_rdata     (w_cpu_imem_rdata),
-        .o_imem_ready     (w_cpu_imem_ready),
-        .i_dmem_req       (w_cpu_dmem_req),
-        .i_dmem_we        (w_cpu_dmem_we),
-        .i_dmem_be        (w_cpu_dmem_be),
-        .i_dmem_addr      (w_cpu_dmem_addr),
-        .i_dmem_wdata     (w_cpu_dmem_wdata),
-        .o_dmem_rdata     (w_cpu_dmem_rdata),
-        .o_dmem_ready     (w_cpu_dmem_ready),
+        .i_imem0_req      (w_cpu0_imem_req),
+        .i_imem0_addr     (w_cpu0_imem_addr),
+        .o_imem0_rdata    (w_cpu0_imem_rdata),
+        .o_imem0_ready    (w_cpu0_imem_ready),
+        .i_imem1_req      (w_cpu1_imem_req),
+        .i_imem1_addr     (w_cpu1_imem_addr),
+        .o_imem1_rdata    (w_cpu1_imem_rdata),
+        .o_imem1_ready    (w_cpu1_imem_ready),
+        .i_dmem0_req      (w_cpu0_dmem_req),
+        .i_dmem0_we       (w_cpu0_dmem_we),
+        .i_dmem0_be       (w_cpu0_dmem_be),
+        .i_dmem0_addr     (w_cpu0_dmem_addr),
+        .i_dmem0_wdata    (w_cpu0_dmem_wdata),
+        .o_dmem0_rdata    (w_cpu0_dmem_rdata),
+        .o_dmem0_ready    (w_cpu0_dmem_ready),
+        .i_dmem1_req      (w_cpu1_dmem_req),
+        .i_dmem1_we       (w_cpu1_dmem_we),
+        .i_dmem1_be       (w_cpu1_dmem_be),
+        .i_dmem1_addr     (w_cpu1_dmem_addr),
+        .i_dmem1_wdata    (w_cpu1_dmem_wdata),
+        .o_dmem1_rdata    (w_cpu1_dmem_rdata),
+        .o_dmem1_ready    (w_cpu1_dmem_ready),
         .i_dma_req        (w_dma_m_req),
         .i_dma_we         (w_dma_m_we),
         .i_dma_be         (w_dma_m_be),
@@ -253,12 +307,13 @@ module soc_top #(
         .o_sys_we         (w_sys_we),
         .o_sys_addr       (w_sys_addr),
         .o_sys_wdata      (w_sys_wdata),
+        .o_sys_master_id  (w_sys_master_id),
         .i_sys_rdata      (w_sys_rdata),
         .i_sys_ready      (w_sys_ready)
     );
 
     // -------------------------------------------------------------------------
-    // Dual-SRAM Memory Subsystem: 4 KB I-SRAM + 4 KB D-SRAM (2x sram_2k_macro)
+    // Dual-SRAM Memory Subsystem: 4 KB Shared I-SRAM + 4 KB Shared D-SRAM
     // -------------------------------------------------------------------------
     sram_ctrl u_isram_ctrl (
         .i_clk    (i_clk),
@@ -299,7 +354,7 @@ module soc_top #(
     );
 
     // -------------------------------------------------------------------------
-    // Master 1 / Slave 3: DMA Controller
+    // Master 2 / Slave 3: DMA Controller
     // -------------------------------------------------------------------------
     soc_dma u_dma (
         .i_clk       (i_clk),
@@ -320,7 +375,7 @@ module soc_top #(
     );
 
     // -------------------------------------------------------------------------
-    // Peripherals & Security Subsystem
+    // Peripherals & Security / SMP Subsystem
     // -------------------------------------------------------------------------
     soc_timer u_timer (
         .i_clk    (i_clk),
@@ -395,12 +450,16 @@ module soc_top #(
         .i_we             (w_sys_we),
         .i_addr           (w_sys_addr),
         .i_wdata          (w_sys_wdata),
+        .i_master_id      (w_sys_master_id),
         .o_rdata          (w_sys_rdata),
         .o_ready          (w_sys_ready),
         .i_boot_lock_viol (w_boot_lock_viol),
-        .i_instr_retired  (w_instr_retired),
+        .i_instr_retired  (w_instr_retired0),
+        .i_instr_retired1 (w_instr_retired1),
         .o_boot_lock      (w_boot_lock),
-        .o_wdt_rst        (w_wdt_rst)
+        .o_wdt_rst        (w_wdt_rst),
+        .o_core1_rst      (w_core1_rst),
+        .o_core1_boot_pc  (w_core1_boot_pc)
     );
 
 endmodule

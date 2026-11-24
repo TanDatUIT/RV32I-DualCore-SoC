@@ -1,14 +1,14 @@
 // =============================================================================
 // Module      : soc_bus
 // Project     : SoC Physical Design Final Project (Cadence GPDK 45nm)
-// Description : Dual-channel Harvard interconnect with multi-master arbiter
-//               (CPU I-Fetch, CPU Data Load/Store, DMA Master) and boot-region
-//               write protection.
+// Description : Dual-channel Harvard interconnect with 3-master Round-Robin
+//               arbiters (CPU0, CPU1, DMA) and boot-region write protection.
 //
-//               Channel 1 (I-SRAM fast path): CPU I-fetch runs in parallel with
-//               D-SRAM / MMIO accesses whenever D-Bus is not targeting I-SRAM.
-//               Channel 2 (Data/MMIO arbiter): CPU D-Bus has higher priority
-//               than DMA Master.
+//               Channel 1 (I-SRAM fast path): Round-Robin between CPU0 I-Fetch
+//               and CPU1 I-Fetch; yields cleanly to D-Bus when targeting I-SRAM
+//               (bootloader writes / rodata reads).
+//               Channel 2 (Data/MMIO arbiter): 3-master fair Round-Robin
+//               between CPU0 D-Bus (ID 0), CPU1 D-Bus (ID 1), and DMA (ID 2).
 //
 //               Memory map (byte addresses)
 //                 0x0000_0000 - 0x0000_0FFF : I-SRAM 4 KB (Boot region 0x000-0x1FF)
@@ -20,7 +20,7 @@
 //                 0x2000_0200 - 0x2000_02FF : GPIO
 //                 0x2000_0300 - 0x2000_03FF : HW CRC32
 //                 0x2000_0400 - 0x2000_04FF : SPI Master
-//                 0x2000_0500 - 0x2000_05FF : SysCtrl (Boot-Lock, WDT, Perf)
+//                 0x2000_0500 - 0x2000_05FF : SysCtrl (Boot-Lock, WDT, Perf, SMP)
 // =============================================================================
 `default_nettype none
 
@@ -28,22 +28,37 @@ module soc_bus (
     input  wire        i_clk,
     input  wire        i_resetn,
 
-    // Master 0: CPU instruction fetch
-    input  wire        i_imem_req,
-    input  wire [31:0] i_imem_addr,
-    output wire [31:0] o_imem_rdata,
-    output wire        o_imem_ready,
+    // Master 0A: CPU0 instruction fetch
+    input  wire        i_imem0_req,
+    input  wire [31:0] i_imem0_addr,
+    output wire [31:0] o_imem0_rdata,
+    output wire        o_imem0_ready,
 
-    // Master 1: CPU load/store (highest priority on Data/MMIO)
-    input  wire        i_dmem_req,
-    input  wire        i_dmem_we,
-    input  wire [3:0]  i_dmem_be,
-    input  wire [31:0] i_dmem_addr,
-    input  wire [31:0] i_dmem_wdata,
-    output reg  [31:0] o_dmem_rdata,
-    output reg         o_dmem_ready,
+    // Master 1A: CPU1 instruction fetch
+    input  wire        i_imem1_req,
+    input  wire [31:0] i_imem1_addr,
+    output wire [31:0] o_imem1_rdata,
+    output wire        o_imem1_ready,
 
-    // Master 2: DMA engine
+    // Master 0B: CPU0 load/store (Master ID = 2'd0)
+    input  wire        i_dmem0_req,
+    input  wire        i_dmem0_we,
+    input  wire [3:0]  i_dmem0_be,
+    input  wire [31:0] i_dmem0_addr,
+    input  wire [31:0] i_dmem0_wdata,
+    output reg  [31:0] o_dmem0_rdata,
+    output reg         o_dmem0_ready,
+
+    // Master 1B: CPU1 load/store (Master ID = 2'd1)
+    input  wire        i_dmem1_req,
+    input  wire        i_dmem1_we,
+    input  wire [3:0]  i_dmem1_be,
+    input  wire [31:0] i_dmem1_addr,
+    input  wire [31:0] i_dmem1_wdata,
+    output reg  [31:0] o_dmem1_rdata,
+    output reg         o_dmem1_ready,
+
+    // Master 2: DMA engine (Master ID = 2'd2)
     input  wire        i_dma_req,
     input  wire        i_dma_we,
     input  wire [3:0]  i_dma_be,
@@ -130,26 +145,35 @@ module soc_bus (
     input  wire [31:0] i_spi_rdata,
     input  wire        i_spi_ready,
 
-    // Slave 9: SysCtrl
+    // Slave 9: SysCtrl (includes active Data-bus master ID sideband)
     output wire        o_sys_req,
     output wire        o_sys_we,
     output wire [5:0]  o_sys_addr,
     output wire [31:0] o_sys_wdata,
+    output wire [1:0]  o_sys_master_id,
     input  wire [31:0] i_sys_rdata,
     input  wire        i_sys_ready
 );
 
-    localparam [1:0] LP_IS_IDLE = 2'd0;
-    localparam [1:0] LP_IS_IMEM = 2'd1;
-    localparam [1:0] LP_IS_DBUS = 2'd2;
+    localparam [1:0] LP_IS_IDLE  = 2'd0;
+    localparam [1:0] LP_IS_IMEM0 = 2'd1;
+    localparam [1:0] LP_IS_IMEM1 = 2'd2;
+    localparam [1:0] LP_IS_DBUS  = 2'd3;
 
-    localparam [1:0] LP_D_IDLE  = 2'd0;
-    localparam [1:0] LP_D_WAIT  = 2'd1;
-    localparam [1:0] LP_D_RESP  = 2'd2;
+    localparam [1:0] LP_D_IDLE = 2'd0;
+    localparam [1:0] LP_D_WAIT = 2'd1;
+    localparam [1:0] LP_D_RESP = 2'd2;
+
+    localparam [1:0] LP_M_CPU0 = 2'd0;
+    localparam [1:0] LP_M_CPU1 = 2'd1;
+    localparam [1:0] LP_M_DMA  = 2'd2;
 
     reg [1:0]  reg_isram_state;
+    reg        reg_imem_rr;     // 0 = prefer CPU0 next, 1 = prefer CPU1 next
+
     reg [1:0]  reg_d_state;
-    reg        reg_d_master;    // 0 = CPU dmem, 1 = DMA
+    reg [1:0]  reg_d_master;    // active master on Data/MMIO channel
+    reg [1:0]  reg_d_rr_ptr;    // round-robin priority pointer
     reg [31:0] reg_d_addr;
     reg        reg_d_we;
     reg [3:0]  reg_d_be;
@@ -178,14 +202,19 @@ module soc_bus (
                            (reg_d_addr[11:9] == 3'b000);
 
     // Prevent DMA from writing/reading its own MMIO registers
-    wire w_dma_self_hit  = w_sel_dmacfg && (reg_d_master == 1'b1);
+    wire w_dma_self_hit  = w_sel_dmacfg && (reg_d_master == LP_M_DMA);
 
     // -------------------------------------------------------------------------
-    // Channel 1: I-SRAM arbitration (I-fetch vs D-Bus targeting I-SRAM)
+    // Channel 1: I-SRAM Round-Robin arbitration (CPU0 / CPU1 / D-Bus)
     // -------------------------------------------------------------------------
     wire w_dbus_wants_isram = (reg_d_state == LP_D_WAIT) && w_sel_isram &&
                               !w_boot_prot_hit;
     wire w_isram_dbus_done  = (reg_isram_state == LP_IS_DBUS) && i_isram_ready;
+
+    wire w_pick_imem0 = !w_dbus_wants_isram &&
+                        (reg_imem_rr ? (i_imem0_req && !i_imem1_req) : i_imem0_req);
+    wire w_pick_imem1 = !w_dbus_wants_isram &&
+                        (reg_imem_rr ? i_imem1_req : (i_imem1_req && !i_imem0_req));
 
     always @(*) begin : p_isram_mux
         o_isram_req   = 1'b0;
@@ -201,36 +230,47 @@ module soc_bus (
                 o_isram_be    = reg_d_be;
                 o_isram_addr  = reg_d_addr[11:0];
                 o_isram_wdata = reg_d_wdata;
-            end else if (i_imem_req) begin
+            end else if (w_pick_imem0) begin
                 o_isram_req   = 1'b1;
                 o_isram_we    = 1'b0;
                 o_isram_be    = 4'b1111;
-                o_isram_addr  = i_imem_addr[11:0];
+                o_isram_addr  = i_imem0_addr[11:0];
+                o_isram_wdata = 32'd0;
+            end else if (w_pick_imem1) begin
+                o_isram_req   = 1'b1;
+                o_isram_we    = 1'b0;
+                o_isram_be    = 4'b1111;
+                o_isram_addr  = i_imem1_addr[11:0];
                 o_isram_wdata = 32'd0;
             end
         end
     end
 
-    assign o_imem_ready = (reg_isram_state == LP_IS_IMEM) && i_isram_ready;
-    assign o_imem_rdata = o_imem_ready ? i_isram_rdata : 32'd0;
+    assign o_imem0_ready = (reg_isram_state == LP_IS_IMEM0) && i_isram_ready;
+    assign o_imem0_rdata = o_imem0_ready ? i_isram_rdata : 32'd0;
+
+    assign o_imem1_ready = (reg_isram_state == LP_IS_IMEM1) && i_isram_ready;
+    assign o_imem1_rdata = o_imem1_ready ? i_isram_rdata : 32'd0;
 
     always @(posedge i_clk or negedge i_resetn) begin : p_isram_arb
         if (!i_resetn) begin
             reg_isram_state <= LP_IS_IDLE;
+            reg_imem_rr     <= 1'b0;
         end else begin
             case (reg_isram_state)
                 LP_IS_IDLE: begin
                     if (w_dbus_wants_isram) begin
                         reg_isram_state <= LP_IS_DBUS;
-                    end else if (i_imem_req) begin
-                        reg_isram_state <= LP_IS_IMEM;
+                    end else if (w_pick_imem0) begin
+                        reg_isram_state <= LP_IS_IMEM0;
+                        reg_imem_rr     <= 1'b1;
+                    end else if (w_pick_imem1) begin
+                        reg_isram_state <= LP_IS_IMEM1;
+                        reg_imem_rr     <= 1'b0;
                     end
                 end
-                LP_IS_IMEM: begin
-                    if (i_isram_ready) begin
-                        reg_isram_state <= LP_IS_IDLE;
-                    end
-                end
+                LP_IS_IMEM0,
+                LP_IS_IMEM1,
                 LP_IS_DBUS: begin
                     if (i_isram_ready) begin
                         reg_isram_state <= LP_IS_IDLE;
@@ -242,7 +282,85 @@ module soc_bus (
     end
 
     // -------------------------------------------------------------------------
-    // Channel 2: Data / MMIO slave request & response mux
+    // Channel 2: 3-Master Round-Robin Arbiter (CPU0, CPU1, DMA)
+    // -------------------------------------------------------------------------
+    reg        w_grant_valid;
+    reg [1:0]  w_grant_id;
+    reg [31:0] w_grant_addr;
+    reg        w_grant_we;
+    reg [3:0]  w_grant_be;
+    reg [31:0] w_grant_wdata;
+    reg [1:0]  w_next_rr_ptr;
+
+    always @(*) begin : p_d_arb
+        w_grant_valid = 1'b0;
+        w_grant_id    = LP_M_CPU0;
+        case (reg_d_rr_ptr)
+            LP_M_CPU0: begin
+                if (i_dmem0_req) begin
+                    w_grant_valid = 1'b1;
+                    w_grant_id    = LP_M_CPU0;
+                end else if (i_dmem1_req) begin
+                    w_grant_valid = 1'b1;
+                    w_grant_id    = LP_M_CPU1;
+                end else if (i_dma_req) begin
+                    w_grant_valid = 1'b1;
+                    w_grant_id    = LP_M_DMA;
+                end
+            end
+            LP_M_CPU1: begin
+                if (i_dmem1_req) begin
+                    w_grant_valid = 1'b1;
+                    w_grant_id    = LP_M_CPU1;
+                end else if (i_dma_req) begin
+                    w_grant_valid = 1'b1;
+                    w_grant_id    = LP_M_DMA;
+                end else if (i_dmem0_req) begin
+                    w_grant_valid = 1'b1;
+                    w_grant_id    = LP_M_CPU0;
+                end
+            end
+            default: begin
+                if (i_dma_req) begin
+                    w_grant_valid = 1'b1;
+                    w_grant_id    = LP_M_DMA;
+                end else if (i_dmem0_req) begin
+                    w_grant_valid = 1'b1;
+                    w_grant_id    = LP_M_CPU0;
+                end else if (i_dmem1_req) begin
+                    w_grant_valid = 1'b1;
+                    w_grant_id    = LP_M_CPU1;
+                end
+            end
+        endcase
+
+        case (w_grant_id)
+            LP_M_CPU0: begin
+                w_grant_addr  = i_dmem0_addr;
+                w_grant_we    = i_dmem0_we;
+                w_grant_be    = i_dmem0_be;
+                w_grant_wdata = i_dmem0_wdata;
+                w_next_rr_ptr = LP_M_CPU1;
+            end
+            LP_M_CPU1: begin
+                w_grant_addr  = i_dmem1_addr;
+                w_grant_we    = i_dmem1_we;
+                w_grant_be    = i_dmem1_be;
+                w_grant_wdata = i_dmem1_wdata;
+                w_next_rr_ptr = LP_M_DMA;
+            end
+            default: begin
+                w_grant_addr  = i_dma_addr;
+                w_grant_we    = i_dma_we;
+                w_grant_be    = i_dma_be;
+                w_grant_wdata = i_dma_wdata;
+                w_next_rr_ptr = LP_M_CPU0;
+            end
+        endcase
+    end
+
+    // -------------------------------------------------------------------------
+    // Data / MMIO slave request & response mux
     // -------------------------------------------------------------------------
     assign o_dsram_req   = (reg_d_state == LP_D_WAIT) && w_sel_dsram;
     assign o_dsram_we    = reg_d_we;
@@ -285,10 +403,11 @@ module soc_bus (
     assign o_spi_addr    = reg_d_addr[4:0];
     assign o_spi_wdata   = reg_d_wdata;
 
-    assign o_sys_req     = (reg_d_state == LP_D_WAIT) && w_sel_sys;
-    assign o_sys_we      = reg_d_we;
-    assign o_sys_addr    = reg_d_addr[5:0];
-    assign o_sys_wdata   = reg_d_wdata;
+    assign o_sys_req       = (reg_d_state == LP_D_WAIT) && w_sel_sys;
+    assign o_sys_we        = reg_d_we;
+    assign o_sys_addr      = reg_d_addr[5:0];
+    assign o_sys_wdata     = reg_d_wdata;
+    assign o_sys_master_id = reg_d_master;
 
     wire w_dslave_ready = (w_sel_isram && (w_boot_prot_hit || w_isram_dbus_done)) ||
                           (w_sel_dsram && i_dsram_ready)  ||
@@ -315,25 +434,35 @@ module soc_bus (
         w_sel_sys                           ? i_sys_rdata    : 32'd0;
 
     always @(*) begin : p_dbus_rsp
-        o_dmem_ready = 1'b0;
-        o_dmem_rdata = 32'd0;
-        o_dma_ready  = 1'b0;
-        o_dma_rdata  = 32'd0;
+        o_dmem0_ready = 1'b0;
+        o_dmem0_rdata = 32'd0;
+        o_dmem1_ready = 1'b0;
+        o_dmem1_rdata = 32'd0;
+        o_dma_ready   = 1'b0;
+        o_dma_rdata   = 32'd0;
         if (reg_d_state == LP_D_RESP) begin
-            if (reg_d_master == 1'b0) begin
-                o_dmem_ready = 1'b1;
-                o_dmem_rdata = reg_d_rdata;
-            end else begin
-                o_dma_ready  = 1'b1;
-                o_dma_rdata  = reg_d_rdata;
-            end
+            case (reg_d_master)
+                LP_M_CPU0: begin
+                    o_dmem0_ready = 1'b1;
+                    o_dmem0_rdata = reg_d_rdata;
+                end
+                LP_M_CPU1: begin
+                    o_dmem1_ready = 1'b1;
+                    o_dmem1_rdata = reg_d_rdata;
+                end
+                default: begin
+                    o_dma_ready   = 1'b1;
+                    o_dma_rdata   = reg_d_rdata;
+                end
+            endcase
         end
     end
 
     always @(posedge i_clk or negedge i_resetn) begin : p_dbus_fsm
         if (!i_resetn) begin
             reg_d_state      <= LP_D_IDLE;
-            reg_d_master     <= 1'b0;
+            reg_d_master     <= LP_M_CPU0;
+            reg_d_rr_ptr     <= LP_M_CPU0;
             reg_d_addr       <= 32'd0;
             reg_d_we         <= 1'b0;
             reg_d_be         <= 4'd0;
@@ -345,19 +474,13 @@ module soc_bus (
 
             case (reg_d_state)
                 LP_D_IDLE: begin
-                    if (i_dmem_req) begin
-                        reg_d_master <= 1'b0;
-                        reg_d_addr   <= i_dmem_addr;
-                        reg_d_we     <= i_dmem_we;
-                        reg_d_be     <= i_dmem_be;
-                        reg_d_wdata  <= i_dmem_wdata;
-                        reg_d_state  <= LP_D_WAIT;
-                    end else if (i_dma_req) begin
-                        reg_d_master <= 1'b1;
-                        reg_d_addr   <= i_dma_addr;
-                        reg_d_we     <= i_dma_we;
-                        reg_d_be     <= i_dma_be;
-                        reg_d_wdata  <= i_dma_wdata;
+                    if (w_grant_valid) begin
+                        reg_d_master <= w_grant_id;
+                        reg_d_rr_ptr <= w_next_rr_ptr;
+                        reg_d_addr   <= w_grant_addr;
+                        reg_d_we     <= w_grant_we;
+                        reg_d_be     <= w_grant_be;
+                        reg_d_wdata  <= w_grant_wdata;
                         reg_d_state  <= LP_D_WAIT;
                     end
                 end

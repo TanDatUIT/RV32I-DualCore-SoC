@@ -168,12 +168,16 @@ def assemble(src_lines, origin_addr=0):
                         pc += 4
             continue
         tokens = [t for t in re.split(r'[\s,()]+', line) if t]
-        if tokens[0].lower() == 'li':
+        op_p1 = tokens[0].lower()
+        inst_pc = pc
+        if op_p1 == 'li':
             imm = parse_imm(tokens[2])
             pc += 4 * len(li_parts(imm))
+        elif op_p1 == 'la':
+            pc += 8
         else:
             pc += 4
-        items.append((pc - (4 * len(li_parts(parse_imm(tokens[2]))) if tokens[0].lower() == 'li' else 4), line))
+        items.append((inst_pc, line))
 
     words = []
     for pc, line in items:
@@ -191,6 +195,16 @@ def assemble(src_lines, origin_addr=0):
                 words.append(encode_u_type(0b0110111, rd, parts[0][1]))
                 if len(parts) == 2:
                     words.append(encode_i_type(0b0010011, 0b000, rd, rd, parts[1][1]))
+        elif op == 'la':
+            rd = parse_reg(tokens[1])
+            target_name = tokens[2].strip()
+            if target_name not in labels:
+                raise ValueError(f"Khong tim thay nhan cho lenh la: {line}")
+            addr = labels[target_name] & 0xFFFFFFFF
+            lo12 = addr & 0xFFF
+            hi20 = ((addr + 0x800) >> 12) & 0xFFFFF
+            words.append(encode_u_type(0b0110111, rd, hi20))
+            words.append(encode_i_type(0b0010011, 0b000, rd, rd, lo12))
         elif op == 'nop':
             words.append(encode_i_type(0b0010011, 0b000, 0, 0, 0))
         elif op == 'mv':

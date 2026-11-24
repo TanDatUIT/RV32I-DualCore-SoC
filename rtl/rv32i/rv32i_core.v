@@ -15,6 +15,7 @@ module rv32i_core (
     input  wire        i_clk,
     input  wire        i_resetn,
     input  wire        i_soft_rst,
+    input  wire [31:0] i_boot_pc,
 
     // Instruction port (IF stage)
     output wire        o_imem_req,
@@ -274,7 +275,7 @@ module rv32i_core (
         .o_rs1_data  (w_rs1_data),
         .i_rs2_addr  (w_rs2),
         .o_rs2_data  (w_rs2_data),
-        .i_wb_we     (reg_memwb_valid && reg_memwb_regwrite),
+        .i_wb_we     (reg_memwb_valid && reg_memwb_regwrite && !i_soft_rst),
         .i_wb_addr   (reg_memwb_rd),
         .i_wb_data   (w_wb_data)
     );
@@ -375,8 +376,9 @@ module rv32i_core (
         endcase
     end
 
-    assign o_dmem_req   = reg_exmem_valid && (reg_exmem_memread || reg_exmem_memwrite)
-                          && !reg_mem_done;
+    assign o_dmem_req   = !i_soft_rst && reg_exmem_valid &&
+                          (reg_exmem_memread || reg_exmem_memwrite) &&
+                          !reg_mem_done;
     assign o_dmem_we    = reg_exmem_memwrite;
     assign o_dmem_be    = w_store_be;
     assign o_dmem_addr  = reg_exmem_result;
@@ -412,15 +414,15 @@ module rv32i_core (
                        (reg_memwb_wbsel == LP_WB_PC4) ? reg_memwb_pc4 :
                                                         reg_memwb_result;
 
-    assign o_instr_retired = reg_memwb_valid;
+    assign o_instr_retired = reg_memwb_valid && !i_soft_rst;
 
     // -------------------------------------------------------------------------
     // IF stage control
     // -------------------------------------------------------------------------
-    wire w_if_start = !reg_if_busy && !w_stall_front && !reg_fbuf_valid &&
-                      !reg_discard && !w_br_taken;
+    wire w_if_start = !i_soft_rst && !reg_if_busy && !w_stall_front &&
+                      !reg_fbuf_valid && !reg_discard && !w_br_taken;
 
-    assign o_imem_req  = reg_if_busy || w_if_start;
+    assign o_imem_req  = !i_soft_rst && (reg_if_busy || w_if_start);
     assign o_imem_addr = reg_pc;
 
     // -------------------------------------------------------------------------
@@ -482,7 +484,7 @@ module rv32i_core (
 
             reg_mem_done      <= 1'b0;
         end else if (i_soft_rst) begin
-            reg_pc             <= 32'd0;
+            reg_pc             <= i_boot_pc;
             reg_if_busy        <= 1'b0;
             reg_discard        <= 1'b0;
             reg_fbuf_valid     <= 1'b0;
@@ -622,7 +624,7 @@ module rv32i_core (
             // -----------------------------------------------------------------
             // Data memory completion flag and data capture
             // -----------------------------------------------------------------
-            if (i_dmem_ready) begin
+            if (w_mem_busy && i_dmem_ready) begin
                 reg_memwb_rdata <= i_dmem_rdata;
                 reg_mem_done    <= 1'b1;
             end else if (!w_mem_busy) begin

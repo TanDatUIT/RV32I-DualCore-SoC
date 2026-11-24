@@ -88,19 +88,24 @@ if {[llength $macro_ptrs] == 0} {
     error "No sram_2k_macro instances found in netlist"
 }
 
+set core_w [expr {$core_x2 - $core_x1}]
 set idx 0
 foreach ptr $macro_ptrs {
     set m_name [dbGet $ptr.name]
+    set my [expr {$core_y2 - 10.0 - $MACRO_H}]
     if {[llength $macro_ptrs] >= 2} {
         if {[string match "*isram*" $m_name] || ($idx == 0 && ![string match "*dsram*" $m_name])} {
             set mx [expr {$core_x1 + 10.0}]
         } else {
             set mx [expr {$core_x2 - 10.0 - $MACRO_W}]
+            if {$core_w < [expr {2.0 * $MACRO_W + 30.0}]} {
+                # Narrow core fallback: place D-SRAM Bottom-Right to avoid overlap
+                set my [expr {$core_y1 + 10.0}]
+            }
         }
     } else {
         set mx [expr {$core_x1 + 10.0}]
     }
-    set my [expr {$core_y2 - 10.0 - $MACRO_H}]
     # Snap to CoreSite grid (0.2 x 1.71)
     set mx [expr {round($mx / 0.2)  * 0.2}]
     set my [expr {round($my / 1.71) * 1.71}]

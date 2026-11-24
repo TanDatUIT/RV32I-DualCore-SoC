@@ -5,6 +5,8 @@
 // Equivalent Gates: ~15,000 - 25,000 gates
 // ==============================================================================
 
+`default_nettype none
+
 module accelerator_top (
     input  wire               clk,
     input  wire               rst_n,
@@ -138,3 +140,5 @@ module accelerator_top (
     end
 
 endmodule
+
+`default_nettype wire

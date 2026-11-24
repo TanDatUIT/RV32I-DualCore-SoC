@@ -4,6 +4,8 @@
 // Low-Power Feature: Operand Isolation on multiplier inputs during idle cycles
 // ==============================================================================
 
+`default_nettype none
+
 module pe (
     input  wire        clk,
     input  wire        rst_n,
@@ -47,3 +49,5 @@ module pe (
     end
 
 endmodule
+
+`default_nettype wire

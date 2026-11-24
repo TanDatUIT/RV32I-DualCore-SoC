@@ -64,7 +64,9 @@ module tb_soc_full;
     reg        seen_stage2_pass;
     integer    cyc_cnt;
     reg [31:0] mcycle_val;
-    reg [31:0] minstret_val;
+    reg [31:0] minstret0_val;
+    reg [31:0] minstret1_val;
+    reg [31:0] minstret_tot;
 
     initial begin
         if ($test$plusargs("DUMP_VCD")) begin
@@ -128,17 +130,20 @@ module tb_soc_full;
         end
 
 `ifdef GATE_SIM
-        mcycle_val   = u_soc_top.u_dsram_ctrl_u_sram_macro.mem[10'h0C0];
-        minstret_val = u_soc_top.u_dsram_ctrl_u_sram_macro.mem[10'h0C1];
+        mcycle_val    = u_soc_top.u_dsram_ctrl_u_sram_macro.mem[10'h0C0];
+        minstret0_val = u_soc_top.u_dsram_ctrl_u_sram_macro.mem[10'h0C1];
+        minstret1_val = u_soc_top.u_dsram_ctrl_u_sram_macro.mem[10'h0C2];
 `else
-        mcycle_val   = u_soc_top.u_dsram_ctrl.u_sram_macro.mem[10'h0C0];
-        minstret_val = u_soc_top.u_dsram_ctrl.u_sram_macro.mem[10'h0C1];
+        mcycle_val    = u_soc_top.u_dsram_ctrl.u_sram_macro.mem[10'h0C0];
+        minstret0_val = u_soc_top.u_dsram_ctrl.u_sram_macro.mem[10'h0C1];
+        minstret1_val = u_soc_top.u_dsram_ctrl.u_sram_macro.mem[10'h0C2];
 `endif
+        minstret_tot = minstret0_val + minstret1_val;
         $display("==================================================================");
-        $display("  [TB_FULL] ALL TESTS PASSED 100%%!");
-        $display("  Perf Counters -> MCYCLE = %0d | MINSTRET = %0d | CPI x100 = %0d",
-                 mcycle_val, minstret_val,
-                 (minstret_val != 0) ? ((mcycle_val * 100) / minstret_val) : 0);
+        $display("  [TB_FULL] ALL DUAL-CORE SOC TESTS PASSED 100%%!");
+        $display("  Perf Counters -> MCYCLE = %0d | MINSTRET0 = %0d | MINSTRET1 = %0d | TOTAL = %0d | Dual-Core CPI x100 = %0d",
+                 mcycle_val, minstret0_val, minstret1_val, minstret_tot,
+                 (minstret_tot != 0) ? ((mcycle_val * 100) / minstret_tot) : 0);
         $display("==================================================================");
         #(CLK_PERIOD * 20);
         $finish;

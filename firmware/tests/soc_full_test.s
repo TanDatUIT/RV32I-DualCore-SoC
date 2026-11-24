@@ -387,12 +387,70 @@ timer_wait:
     beq  t1, zero, test_fail
 
 # =============================================================================
+# TEST 5B: Dual-Core RV32I (HART_ID + Mailbox + Atomic Spinlock + MINSTRET1)
+# =============================================================================
+    li   t6, 0xDE06
+
+    # Check Core 0 sees HART_ID == 0
+    lw   t1, 0x24(s1)          # HART_ID
+    bne  t1, zero, test_fail
+
+    # Clear shared counter at D-SRAM 0x1320, post token to Mailbox 0->1, launch Core 1
+    sw   zero, 0x320(s2)
+    li   t0, 0x11223344
+    sw   t0, 0x34(s1)          # MBOX_0TO1 = 0x11223344 (sets mbox_0to1_valid)
+    la   t0, core1_entry
+    sw   t0, 0x2C(s1)          # CORE1_BOOT_PC
+    addi t0, zero, 1
+    sw   t0, 0x28(s1)          # CORE1_CTRL = enable Core 1
+
+    # Core 0 executes 16 atomic increments (+1 each) in parallel with Core 1
+    addi t3, zero, 16
+c0_loop:
+c0_acquire:
+    lw   t0, 0x30(s1)          # SPINLOCK atomic test-and-set
+    bne  t0, zero, c0_acquire
+    lw   t1, 0x320(s2)         # shared_counter += 1
+    addi t1, t1, 1
+    sw   t1, 0x320(s2)
+    sw   zero, 0x30(s1)        # release SPINLOCK
+    addi t3, t3, -1
+    bne  t3, zero, c0_loop
+
+    # Wait for Core 1 completion via MBOX_1TO0 valid flag (CORE1_CTRL[6])
+c0_wait_c1:
+    lw   t0, 0x28(s1)
+    andi t0, t0, 0x40
+    beq  t0, zero, c0_wait_c1
+
+    # Read MBOX_1TO0 (clears valid) and verify reply token 0x11224455
+    lw   t1, 0x38(s1)
+    li   t2, 0x11224455
+    bne  t1, t2, test_fail
+
+    # Verify auto-ack cleared mbox_1to0_valid (bit 6)
+    lw   t0, 0x28(s1)
+    andi t0, t0, 0x40
+    bne  t0, zero, test_fail
+
+    # Verify shared counter == 16*1 + 16*16 == 272 (0x110)
+    lw   t1, 0x320(s2)
+    li   t2, 272
+    bne  t1, t2, test_fail
+
+    # Verify Core 1 retired instructions > 0
+    lw   t0, 0x3C(s1)          # MINSTRET1_LO
+    beq  t0, zero, test_fail
+
+# =============================================================================
 # TEST 6: Perf Counters -> D-SRAM, Signal Stage-1 Pass 0xA55A, Trigger WDT
 # =============================================================================
     lw   t0, 0x18(s1)          # MCYCLE_LO
     sw   t0, 0x300(s2)         # D-SRAM 0x1300
-    lw   t0, 0x1C(s1)          # MINSTRET_LO
+    lw   t0, 0x1C(s1)          # MINSTRET_LO (CPU0)
     sw   t0, 0x304(s2)         # D-SRAM 0x1304
+    lw   t0, 0x3C(s1)          # MINSTRET1_LO (CPU1)
+    sw   t0, 0x308(s2)         # D-SRAM 0x1308
 
     li   t0, 0xFFFF
     sw   t0, 8(s0)             # GPIO_OE = 0xFFFF
@@ -416,6 +474,11 @@ post_wdt_reboot:
     sw   t0, 4(s1)             # W1C wdt_expired
     lw   t1, 4(s1)
     andi t1, t1, 2
+    bne  t1, zero, test_fail
+
+    # Verify Watchdog reset parked Core 1 (CORE1_CTRL.en == 0)
+    lw   t1, 0x28(s1)
+    andi t1, t1, 1
     bne  t1, zero, test_fail
 
     lw   t1, 0x20(s1)          # SOC_ID
@@ -456,3 +519,49 @@ test_fail:
     sw   t6, 4(s0)
 halt_fail:
     jal  zero, halt_fail
+
+# =============================================================================
+# CORE 1 WORKER ENTRY POINT (Hart 1)
+# =============================================================================
+core1_entry:
+    li   s1, 0x20000500        # SysCtrl
+    li   s2, 0x00001000        # D-SRAM
+
+    # Verify Hart ID == 1
+    lw   t1, 0x24(s1)
+    addi t2, zero, 1
+    bne  t1, t2, c1_fail
+
+    # Verify MBOX_0TO1 valid bit (CORE1_CTRL[5])
+    lw   t0, 0x28(s1)
+    andi t0, t0, 0x20
+    beq  t0, zero, c1_fail
+
+    # Read token from MBOX_0TO1 (clears valid)
+    lw   t4, 0x34(s1)
+
+    # Execute 16 atomic increments (+16 each) in parallel with Core 0
+    addi t3, zero, 16
+c1_loop:
+c1_acquire:
+    lw   t0, 0x30(s1)          # SPINLOCK atomic test-and-set
+    bne  t0, zero, c1_acquire
+    lw   t1, 0x320(s2)         # shared_counter += 16
+    addi t1, t1, 16
+    sw   t1, 0x320(s2)
+    sw   zero, 0x30(s1)        # release SPINLOCK
+    addi t3, t3, -1
+    bne  t3, zero, c1_loop
+
+    # Post transformed token (token + 0x1111 = 0x11224455) back to Core 0
+    li   t5, 0x1111
+    add  t4, t4, t5
+    sw   t4, 0x38(s1)          # MBOX_1TO0
+
+c1_park:
+    jal  zero, c1_park
+
+c1_fail:
+    li   t0, 0xDEADDEAD
+    sw   t0, 0x38(s1)
+    jal  zero, c1_park

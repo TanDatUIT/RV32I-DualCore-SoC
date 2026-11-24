@@ -5,6 +5,7 @@
 #   ./scripts/run_remote.sh sim            # Xcelium RTL sim (full + bootloader)
 #   ./scripts/run_remote.sh syn            # Genus 100 MHz Baseline
 #   ./scripts/run_remote.sh syn_icg        # Genus 100 MHz + Clock Gating (ICG)
+#   ./scripts/run_remote.sh sweep          # Genus sweep 250/200/150/100 MHz
 #   ./scripts/run_remote.sh lec            # Conformal LEC (RTL vs outputs/soc_syn.v)
 #   ./scripts/run_remote.sh pnr            # Innovus RTL->GDSII
 #   ./scripts/run_remote.sh tempus         # Tempus 2-corner STA sign-off
@@ -49,6 +50,10 @@ case "$STAGE" in
           'mkdir -p work_syn && export PDK=$HOME/PDK_GPDK45 SOC_ENABLE_ICG=1 && \
            genus -no_gui -files scripts/run_genus_soc.tcl -log work_syn/genus_icg.log < /dev/null'
         ;;
+    sweep)
+        remote_run genus_sweep \
+          'export PDK=$HOME/PDK_GPDK45 && ./scripts/sweep_vm1_frequencies.sh'
+        ;;
     lec)
         remote_run conformal_lec \
           'mkdir -p reports/lec && export PDK=$HOME/PDK_GPDK45 && \
@@ -89,7 +94,7 @@ case "$STAGE" in
             echo '=== WNS/TNS'; grep -h -E 'WNS|TNS|Setup|Hold' reports/pnr/signoff/*.rpt 2>/dev/null | tail -20 || true"
         ;;
     *)
-        echo "usage: $0 {sim|syn|syn_icg|lec|pnr|tempus|voltus|gls|all|status}" >&2
+        echo "usage: $0 {sim|syn|syn_icg|sweep|lec|pnr|tempus|voltus|gls|all|status}" >&2
         exit 2
         ;;
 esac

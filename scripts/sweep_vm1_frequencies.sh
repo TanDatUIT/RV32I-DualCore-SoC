@@ -10,56 +10,59 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_ROOT"
 
-FREQS=("100.0:10.0" "150.0:6.667" "200.0:5.0" "250.0:4.0")
+# Run 100.0 MHz last so outputs/soc_syn.{v,sdc} remain at 100 MHz for PnR
+FREQS=("250.0:4.0" "200.0:5.0" "150.0:6.667" "100.0:10.0")
 TABLE_FILE="reports/syn/frequency_sweep_summary.md"
-mkdir -p reports/syn
+mkdir -p work_syn outputs reports/syn
 
 echo "================================================================================"
 echo " MULTI-FREQUENCY ASIC SYNTHESIS SWEEP LOOP (Cadence Genus GPDK 45nm)"
 echo "================================================================================"
 
-echo "# Bảng Khảo Sát Tần Số Đa Kịch Bản (Cadence Genus GPDK45)" > "$TABLE_FILE"
-echo "" >> "$TABLE_FILE"
-echo "| Kịch bản | Tần số (MHz) | Chu kỳ (ns) | Trạng thái Genus | WNS (ns) | TNS (ns) | Diện tích Cell (µm²) | Công suất (mW) |" >> "$TABLE_FILE"
-echo "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |" >> "$TABLE_FILE"
+cat > "$TABLE_FILE" <<'EOF'
+# Bảng Khảo Sát Tần Số Đa Kịch Bản (Cadence Genus GPDK45)
+
+| Kịch bản | Tần số (MHz) | Chu kỳ (ns) | Trạng thái Genus | WNS (ns) | TNS (ns) | Diện tích Cell (µm²) | Công suất (mW) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+EOF
 
 for item in "${FREQS[@]}"; do
     FREQ="${item%%:*}"
     PERIOD="${item##*:}"
     echo ""
     echo ">>> [LOOP] Running Synthesis for Clock Target: $FREQ MHz (Period: $PERIOD ns) ..."
-    
+
     export SOC_CLK_PERIOD="$PERIOD"
-    
-    # Run Genus
     genus -no_gui -files scripts/run_genus_soc.tcl -log "work_syn/genus_${FREQ}MHz.log" < /dev/null
-    
-    # Archive reports for this frequency
+
     FREQ_RPT_DIR="reports/syn/run_${FREQ}MHz"
     mkdir -p "$FREQ_RPT_DIR"
     cp -f reports/syn/*.rpt "$FREQ_RPT_DIR/" 2>/dev/null || true
-    
-    # Extract QoR metrics
+    cp -f outputs/soc_syn.v   "outputs/soc_syn_${FREQ}MHz.v"   2>/dev/null || true
+    cp -f outputs/soc_syn.sdc "outputs/soc_syn_${FREQ}MHz.sdc" 2>/dev/null || true
+
     QOR_FILE="reports/syn/qor.rpt"
-    AREA_FILE="reports/syn/area.rpt"
     PWR_FILE="reports/syn/power.rpt"
-    
+
     WNS="N/A"
     TNS="N/A"
     AREA="N/A"
     POWER="N/A"
-    
+
+    # Genus 21.10 reports timing in ps and total power in W
     if [ -f "$QOR_FILE" ]; then
-        WNS=$(grep -A 5 "Cost" "$QOR_FILE" | grep "clk" | awk '{print $2}' || echo "N/A")
-        TNS=$(grep -A 5 "Cost" "$QOR_FILE" | grep "clk" | awk '{print $3}' || echo "N/A")
-    fi
-    if [ -f "$AREA_FILE" ]; then
-        AREA=$(grep "Total Area" "$AREA_FILE" | head -n 1 | awk '{print $5}' || echo "N/A")
+        WNS=$(awk '/^[[:space:]]*clk[[:space:]]+/ {printf "%.3f", $2/1000.0; exit}' "$QOR_FILE" || true)
+        TNS=$(awk '/^[[:space:]]*clk[[:space:]]+/ {printf "%.3f", $3/1000.0; exit}' "$QOR_FILE" || true)
+        AREA=$(awk '/^Total Area/ {print $NF; exit}' "$QOR_FILE" || true)
+        [ -z "$WNS" ] && WNS="N/A"
+        [ -z "$TNS" ] && TNS="N/A"
+        [ -z "$AREA" ] && AREA="N/A"
     fi
     if [ -f "$PWR_FILE" ]; then
-        POWER=$(grep "Total Power" "$PWR_FILE" | head -n 1 | awk '{print $4}' || echo "N/A")
+        POWER=$(awk '/^[[:space:]]*Subtotal/ {printf "%.4f", $5*1000.0; exit}' "$PWR_FILE" || true)
+        [ -z "$POWER" ] && POWER="N/A"
     fi
-    
+
     echo "| $FREQ MHz | $FREQ | $PERIOD | Xong | $WNS | $TNS | $AREA | $POWER |" >> "$TABLE_FILE"
     echo ">>> [RESULT] $FREQ MHz -> WNS: $WNS ns, TNS: $TNS ns, Area: $AREA um2, Power: $POWER mW"
 done

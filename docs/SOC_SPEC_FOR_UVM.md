@@ -10,22 +10,25 @@
 
 ```mermaid
 flowchart TB
-    CPU["Master 0: rv32i_core<br/>5-stage RV32I (IF/ID/EX/MEM/WB)<br/>Full Forwarding + Load-Use Stall"]
-    DMA["Master 1: soc_dma<br/>Word DMA Engine (0x1000_0100)"]
-    BUS["soc_bus (Dual-Channel Interconnect)<br/>Ch.1: I-SRAM Harvard Fast-Path<br/>Ch.2: Data/MMIO Arbiter (CPU > DMA) + Boot-Lock"]
+    CPU0["Master 0: rv32i_core (Hart 0)<br/>5-stage RV32I (Reset PC 0x0000_0000)"]
+    CPU1["Master 1: rv32i_core (Hart 1)<br/>5-stage RV32I (Programmable CORE1_BOOT_PC)"]
+    DMA["Master 2: soc_dma<br/>Word DMA Engine (0x1000_0100)"]
+    BUS["soc_bus (Dual-Channel Harvard + 3-Master Round-Robin)<br/>Ch.1: Shared I-SRAM RR Arbiter (CPU0 / CPU1 / D-Bus)<br/>Ch.2: Data/MMIO 3-Master RR Arbiter (CPU0 / CPU1 / DMA) + Boot-Lock"]
 
-    ISRAM["I-SRAM 4 KB<br/>sram_ctrl + sram_2k_macro #1<br/>0x0000_0000 - 0x0000_0FFF"]
-    DSRAM["D-SRAM 4 KB<br/>sram_ctrl + sram_2k_macro #2<br/>0x0000_1000 - 0x0000_1FFF"]
+    ISRAM["Shared I-SRAM 4 KB<br/>sram_ctrl + sram_2k_macro #1<br/>0x0000_0000 - 0x0000_0FFF"]
+    DSRAM["Shared D-SRAM 4 KB<br/>sram_ctrl + sram_2k_macro #2<br/>0x0000_1000 - 0x0000_1FFF"]
     NPU["Mini-NPU 4x4 Systolic<br/>ReLU + Shift + Clamp8<br/>0x1000_0000"]
     TIMER["Timer 32-bit<br/>0x2000_0000"]
     UART["UART 8N1<br/>0x2000_0100"]
     GPIO["GPIO 16-bit<br/>0x2000_0200"]
     CRC["HW CRC32<br/>0x2000_0300"]
     SPI["SPI Master (4 modes)<br/>0x2000_0400"]
-    SYS["SysCtrl (Boot-Lock, WDT, Perf)<br/>0x2000_0500"]
+    SYS["SysCtrl (Boot-Lock, WDT, Perf, SMP Spinlock/Mbox)<br/>0x2000_0500"]
 
-    CPU -->|I-Bus| BUS
-    CPU <-->|D-Bus| BUS
+    CPU0 -->|I-Bus0| BUS
+    CPU1 -->|I-Bus1| BUS
+    CPU0 <-->|D-Bus0| BUS
+    CPU1 <-->|D-Bus1| BUS
     DMA <-->|DMA Master| BUS
     BUS <--> ISRAM
     BUS <--> DSRAM
@@ -37,7 +40,8 @@ flowchart TB
     BUS <--> CRC
     BUS <--> SPI
     BUS <--> SYS
-    SYS -.->|o_wdt_rst| CPU
+    SYS -.->|o_wdt_rst| CPU0
+    SYS -.->|o_core1_rst / o_core1_boot_pc| CPU1
     SYS -.->|o_boot_lock| BUS
 ```
 
@@ -150,7 +154,7 @@ Chuẩn **IEEE 802.3** (đa thức phản xạ `0xEDB8_8320`, init `0xFFFF_FFFF`
 | `0x08` | `STATUS` | R | `[0]` `busy`, `[1]` `rx_valid` |
 | `0x0C` | `CTRL` | RW | `[0]` `en`, `[1]` `cpol`, `[2]` `cpha`, `[3]` `cs_auto` (rst=1), `[4]` `cs_manual` (rst=1), `[15:8]` `clkdiv` (nửa chu kỳ - 1, rst=3) |
 
-### 4.6 SysCtrl: Boot-Lock, Watchdog & Perf Counters (`0x2000_0500`, [`rtl/periph/soc_sysctrl.v`](../rtl/periph/soc_sysctrl.v))
+### 4.6 SysCtrl: Boot-Lock, Watchdog, Perf & Dual-Core SMP (`0x2000_0500`, [`rtl/periph/soc_sysctrl.v`](../rtl/periph/soc_sysctrl.v))
 
 | Offset | Tên | Quyền | Mô tả |
 |---|---|---|---|
@@ -159,10 +163,17 @@ Chuẩn **IEEE 802.3** (đa thức phản xạ `0xEDB8_8320`, init `0xFFFF_FFFF`
 | `0x08` | `WDT_LOAD` | RW | Giá trị nạp bộ đếm lùi Watchdog (rst=`0xFFFF_FFFF`) |
 | `0x0C` | `WDT_KICK` | W | Ghi `0x5A5A_A5A5` để reload `WDT_CNT <= WDT_LOAD` |
 | `0x10` | `WDT_CNT` | R | Giá trị đếm hiện tại của WDT |
-| `0x14` | `PERF_CTRL` | RW | `[0]` `en` (rst=1), `[1]` `clear` (W1P xóa `MCYCLE` & `MINSTRET`) |
+| `0x14` | `PERF_CTRL` | RW | `[0]` `en` (rst=1), `[1]` `clear` (W1P xóa `MCYCLE`, `MINSTRET_LO` & `MINSTRET1_LO`) |
 | `0x18` | `MCYCLE_LO` | R | Số chu kỳ `i_clk` đếm được |
-| `0x1C` | `MINSTRET_LO` | R | Số lệnh RV32I hoàn tất ở WB |
+| `0x1C` | `MINSTRET_LO` | R | Số lệnh RV32I của **Core 0** hoàn tất ở WB |
 | `0x20` | `SOC_ID` | R | `0x564D_3102` |
+| `0x24` | `HART_ID` | R | `[1:0]` ID của master đang truy cập (`0` = CPU0, `1` = CPU1, `2` = DMA) |
+| `0x28` | `CORE1_CTRL` | RW/RO | `[0]` `core1_en` (rst=`0`), `[1]` `core1_rst_pulse` (W1P), `[2]` `spinlock_locked`, `[4:3]` `spinlock_owner`, `[5]` `mbox_0to1_valid`, `[6]` `mbox_1to0_valid` |
+| `0x2C` | `CORE1_BOOT_PC` | RW | Địa chỉ entry của **Core 1** khi thoát soft-reset (rst=`0x0000_0000`) |
+| `0x30` | `SPINLOCK` | R/W | **Đọc**: Test-and-Set nguyên tử (`0` = vừa chiếm khóa, `1` = đang bận). **Ghi `0`**: nhả khóa |
+| `0x34` | `MBOX_0TO1` | RW | Mailbox Core 0 $\rightarrow$ Core 1 (ghi dựng `mbox_0to1_valid=1`; Core 1 đọc tự xóa valid) |
+| `0x38` | `MBOX_1TO0` | RW | Mailbox Core 1 $\rightarrow$ Core 0 (ghi dựng `mbox_1to0_valid=1`; Core 0 đọc tự xóa valid) |
+| `0x3C` | `MINSTRET1_LO` | R | Số lệnh RV32I của **Core 1** hoàn tất ở WB |
 
 ### 4.7 Giao thức UART Secure Bootloader (`firmware/bootloader/bootloader.s`)
 
@@ -199,12 +210,15 @@ Chuẩn **IEEE 802.3** (đa thức phản xạ `0xEDB8_8320`, init `0xFFFF_FFFF`
 | `cg_npu_post` | • Giá trị `int8`: biên `-128`, âm, `0`, dương, biên `+127`<br>• `relu_en`: `{0, 1}`<br>• `shift`: `0`, vừa (`1..4`), lớn<br>• `clamp8_en`: `{0, 1}` (phủ trường hợp overflow `>127` và underflow `<-128`)<br>• Nạp bằng `A_DATA/B_DATA` vs DMA `A_PACK/B_PACK` | `relu_en × clamp8_en × sign_of_acc` |
 | `cg_dma_bus` | • `src_inc × dst_inc` (`00, 01, 10, 11`)<br>• `len_words`: `0`, `1`, `4`, `>=16`<br>• Arbiter collision: CPU D-Bus tranh chấp với DMA đang burst | `inc_mode × len_bin × cpu_contention` |
 | `cg_spi_master` | • 4 modes `(cpol, cpha) ∈ {00, 01, 10, 11}`<br>• `cs_auto`: `{0, 1}`<br>• `clkdiv`: `0`, `1`, `>=4`<br>• Data pattern: `0x00, 0xFF, 0xA5, 0x5A` | `mode × cs_auto × data_pattern` |
-| `cg_security_wdt` | • `BOOT_LOCK`: ghi vùng Boot khi `lock=0` (cho phép) vs `lock=1` (bị chặn, `boot_viol=1`)<br>• `WDT`: kick đúng hạn (`0x5A5AA5A5`), kick sai key, hết hạn phát `o_wdt_rst` + kiểm tra `wdt_expired` W1C | `boot_lock_state × write_region` |
+| `cg_security_wdt` | • `BOOT_LOCK`: ghi vùng Boot khi `lock=0` (cho phép) vs `lock=1` (bị chặn, `boot_viol=1`)<br>• `WDT`: kick đúng hạn (`0x5A5AA5A5`), kick sai key, hết hạn phát `o_wdt_rst` + park `core1_en=0` + kiểm tra `wdt_expired` W1C | `boot_lock_state × write_region` |
+| `cg_dualcore_smp` | • `HART_ID` đọc từ CPU0 (`0`), CPU1 (`1`), và DMA (`2`)<br>• `CORE1_CTRL`: `core1_en = 0/1`, `core1_rst_pulse = 1`, thay đổi `CORE1_BOOT_PC`<br>• `SPINLOCK`: chiếm thành công (`0`), xung đột bận (`1`), nhả khóa (`W=0`) từ cả CPU0 & CPU1<br>• `MBOX_0TO1` / `MBOX_1TO0`: ghi dựng valid, Core đích đọc tự xóa valid vs Core nguồn đọc không xóa valid<br>• Round-Robin công bằng: CPU0 + CPU1 cùng fetch I-SRAM; CPU0 + CPU1 + DMA cùng truy cập D-Bus | `master_id × rr_winner × spinlock_state` |
 
 ### 5.3 SVA Assertions gợi ý gắn qua `bind`
 1. **Boot-Lock Immutability:** Khi `o_boot_lock == 1`, mọi giao dịch ghi vào `0x0000_0000..0x0000_01FF` không được bật `o_isram_we` trên `u_isram_ctrl` và phải dựng cờ `o_boot_lock_viol`.
-2. **One-Cycle Watchdog Pulse:** `o_wdt_rst` chỉ lên `1` đúng 1 chu kỳ xung nhịp khi `reg_wdt_en && reg_wdt_cnt == 0`.
+2. **One-Cycle Watchdog Pulse:** `o_wdt_rst` chỉ lên `1` đúng 1 chu kỳ xung nhịp khi `reg_wdt_en && reg_wdt_cnt == 0`, đồng thời đưa `core1_en` về `0`.
 3. **Handshake Stability:** Khi `o_dmem_req` hoặc `o_dma_req` lên `1`, địa chỉ/we/be/wdata phải giữ ổn định cho tới khi `ready` lên `1`.
+4. **Core 1 Reset Isolation:** Khi `core1_en == 0` (hoặc `w_core1_rst == 1`), `u_cpu1` không được phát `o_imem_req` hay `o_dmem_req` lên `u_bus`.
+5. **Round-Robin Zero Starvation:** Nếu `i_dmem0_req`, `i_dmem1_req`, và `i_dma_req` cùng giữ ở `1`, mọi master đều phải được cấp bus trong tối đa 3 lượt phục vụ Data/MMIO liên tiếp.
 
 ---
 
