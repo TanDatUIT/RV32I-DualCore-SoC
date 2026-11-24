@@ -31,13 +31,16 @@ module soc_gpio (
 
     wire [1:0] w_reg_sel = i_addr[3:2];
 
+    reg [15:0] reg_gpio_in_sync1;
+    reg [15:0] reg_gpio_in_sync2;
+
     assign o_ready = i_req;
 
     always @(*) begin : p_read
         o_rdata = 32'd0;
         if (!i_we) begin
             case (w_reg_sel)
-                LP_REG_IN : o_rdata = {16'd0, i_gpio_in};
+                LP_REG_IN : o_rdata = {16'd0, reg_gpio_in_sync2};
                 LP_REG_OUT: o_rdata = {16'd0, o_gpio_out};
                 LP_REG_OE : o_rdata = {16'd0, o_gpio_oe};
                 default   : o_rdata = 32'd0;
@@ -47,16 +50,22 @@ module soc_gpio (
 
     always @(posedge i_clk or negedge i_resetn) begin : p_gpio
         if (!i_resetn) begin
-            o_gpio_out <= 16'd0;
-            o_gpio_oe  <= 16'd0;
-        end else if (i_req && i_we) begin
-            case (w_reg_sel)
-                LP_REG_OUT: o_gpio_out <= i_wdata[15:0];
-                LP_REG_OE : o_gpio_oe  <= i_wdata[15:0];
-                default   : begin
-                    // read-only register, writes ignored
-                end
-            endcase
+            reg_gpio_in_sync1 <= 16'd0;
+            reg_gpio_in_sync2 <= 16'd0;
+            o_gpio_out        <= 16'd0;
+            o_gpio_oe         <= 16'd0;
+        end else begin
+            reg_gpio_in_sync1 <= i_gpio_in;
+            reg_gpio_in_sync2 <= reg_gpio_in_sync1;
+            if (i_req && i_we) begin
+                case (w_reg_sel)
+                    LP_REG_OUT: o_gpio_out <= i_wdata[15:0];
+                    LP_REG_OE : o_gpio_oe  <= i_wdata[15:0];
+                    default   : begin
+                        // read-only register, writes ignored
+                    end
+                endcase
+            end
         end
     end
 

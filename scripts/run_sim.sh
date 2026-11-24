@@ -37,7 +37,9 @@ run_one() {
             -xmlibdirname "work_sim/xcelium_${tb}_${MODE}.d" \
             -log "$log"
     elif [ "$MODE" = "syn" ]; then
+        # Zero-delay functional post-synthesis GLS (disable specify timing checks without SDF)
         xrun -64bit +access+rwc +define+GATE_SIM \
+            -nospecify -notimingchecks \
             "$PDK_DIR/lib/slow_vdd1v0_basiccells.v" \
             sim/sram_2k_macro.v \
             outputs/soc_syn.v \
@@ -48,7 +50,27 @@ run_one() {
             -xmlibdirname "work_sim/xcelium_${tb}_${MODE}.d" \
             -log "$log"
     elif [ "$MODE" = "pnr" ]; then
+        # Default: zero-delay functional post-PnR GLS (-nospecify -notimingchecks avoids false CTS hold 'x').
+        # Set GLS_SDF=1 when outputs/soc_top.sdf is present to run SDF back-annotated timing GLS.
+        local gls_args=("-nospecify" "-notimingchecks")
+        if [ "${GLS_SDF:-0}" = "1" ]; then
+            if [ -f "outputs/soc_top.sdf" ]; then
+                local sdf_compiled="work_sim/soc_top.sdf.X"
+                local sdf_cmd="work_sim/sdf_${tb}.cmd"
+                xmsdfc -compile outputs/soc_top.sdf -output "$sdf_compiled"
+                cat > "$sdf_cmd" <<EOF
+COMPILED_SDF_FILE = "${sdf_compiled}",
+SCOPE = ${tb}.u_soc_top,
+MTM_CONTROL = "MAXIMUM";
+EOF
+                gls_args=("-sdf_cmd_file" "$sdf_cmd")
+                echo ">>> [XCELIUM] Using compiled SDF back-annotation: $sdf_compiled"
+            else
+                echo "WARNING: GLS_SDF=1 requested but outputs/soc_top.sdf is missing; falling back to zero-delay GLS (-nospecify -notimingchecks)." >&2
+            fi
+        fi
         xrun -64bit +access+rwc +define+GATE_SIM \
+            "${gls_args[@]}" \
             "$PDK_DIR/lib/slow_vdd1v0_basiccells.v" \
             sim/sram_2k_macro.v \
             outputs/soc_top_final_pr.v \

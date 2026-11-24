@@ -2,7 +2,7 @@
 // run_lec.do - Cadence Conformal LEC (Golden RTL vs Gate-Level Netlist)
 // Usage (from Final_Project_SoC_datdat/work_lec or project root):
 //   lec -xl -nogui -dofile scripts/run_lec.do
-//   (Set env LEC_REVISED=outputs/soc_top_final_pr.v for post-PnR LEC)
+//   (Set env LEC_REVISED=outputs/soc_top_pnr_lec.v for post-PnR LEC without fillers)
 // =============================================================================
 
 set log file reports/lec/lec_soc.log -replace

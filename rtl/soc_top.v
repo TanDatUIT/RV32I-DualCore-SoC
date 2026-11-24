@@ -216,6 +216,9 @@ module soc_top #(
     soc_bus u_bus (
         .i_clk            (i_clk),
         .i_resetn         (i_resetn),
+        .i_cpu0_soft_rst  (w_wdt_rst),
+        .i_cpu1_soft_rst  (w_core1_rst),
+        .i_dma_soft_rst   (w_wdt_rst),
         .i_imem0_req      (w_cpu0_imem_req),
         .i_imem0_addr     (w_cpu0_imem_addr),
         .o_imem0_rdata    (w_cpu0_imem_rdata),
@@ -359,6 +362,7 @@ module soc_top #(
     soc_dma u_dma (
         .i_clk       (i_clk),
         .i_resetn    (i_resetn),
+        .i_soft_rst  (w_wdt_rst),
         .i_req       (w_dmacfg_req),
         .i_we        (w_dmacfg_we),
         .i_addr      (w_dmacfg_addr),

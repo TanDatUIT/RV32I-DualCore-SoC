@@ -171,7 +171,8 @@ module soc_sysctrl (
             end
 
             // Read side-effects (atomic spinlock acquire + mailbox auto-ack)
-            if (i_req && !i_we) begin
+            // Block pre-WDT pipelined bus accesses arriving while o_wdt_rst == 1.
+            if (i_req && !i_we && !o_wdt_rst) begin
                 if ((w_reg_sel == LP_REG_SPINLOCK) && !reg_spinlock_locked) begin
                     reg_spinlock_locked <= 1'b1;
                     reg_spinlock_owner  <= i_master_id;
@@ -199,8 +200,8 @@ module soc_sysctrl (
                 end
             end
 
-            // MMIO writes
-            if (i_req && i_we) begin
+            // MMIO writes (Watchdog expiration & o_wdt_rst pulse have priority over MMIO writes)
+            if (i_req && i_we && !o_wdt_rst && !(reg_wdt_en && (reg_wdt_cnt == 32'd0))) begin
                 case (w_reg_sel)
                     LP_REG_BOOT_LOCK: begin
                         if (i_wdata[0]) begin

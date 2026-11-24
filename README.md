@@ -78,9 +78,9 @@ python3 scripts/rv32i_asm.py firmware/tests/soc_full_test.s firmware/tests/soc_f
 
 - **Đã xác minh ở local:**
   - `./lint.sh` (Verilator 5.029): **0 lỗi, 0 cảnh báo** trên toàn bộ 18 module (`default_nettype none`/`wire` đầy đủ).
-  - **Yosys GPDK45 (`reports/yosys_gpdk45/opt_loop_summary.rpt`):** `soc_top` Dual-Core = `27,574 cells` (`4,880 FFs`), `2 SRAM`, tổng diện tích `88,562.14 µm²`; ALU unified barrel shifter tiết kiệm `-27.7%`.
-  - **Vivado 2022.2 OOC Synth (`reports/vivado/timing_summary.rpt`, gồm virtual I/O delays):** `6,536 LUTs`, `4,889 FFs`, `2 RAMB36E2`, `WNS = +4.203 ns` @ 100 MHz (`0` latches, `0` loops).
-  - **Vivado 2022.2 OOC Post-Route P&R (`reports/vivado/impl_*`):** `6,437 LUTs`, `4,889 FFs`, `2 RAMB36E2`, **`WNS = +1.593 ns`**, **`WHS = +0.012 ns`**, `0 DRC`, `0` unrouted nets. **Lưu ý:** chỉ số post-route là **OOC register-to-register** (chưa áp `set_input_delay`/`set_output_delay` do chế độ OOC không có IOBUF).
+  - **Yosys GPDK45 (`reports/yosys_gpdk45/opt_loop_summary.rpt`):** `soc_top` Dual-Core = `27,591 cells` (`4,914 FFs`, `22,675 Comb`), `2 SRAM`, tổng diện tích `88,713.99 µm²` (`Seq Area = 30,293.68 µm²`); ALU unified barrel shifter tiết kiệm `-27.7%` (`634 cells`, `1,206.92 µm²`).
+  - **Vivado 2022.2 OOC Synth (`reports/vivado/timing_summary.rpt`, gồm virtual I/O delays):** `6,540 LUTs`, `4,928 FFs`, `2 RAMB36E2`, `WNS = +4.277 ns`, `WHS = +0.026 ns` @ 100 MHz (`0/9,701` fail, `0` latches, `0` loops).
+  - **Vivado 2022.2 OOC Post-Route P&R (`reports/vivado/impl_*`):** `6,433 LUTs`, `4,928 FFs`, `2 RAMB36E2`, **`WNS = +2.202 ns`**, **`WHS = +0.010 ns`** (`0/9,647` fail), `0 DRC`, **`0 routing errors`** (`10,524` fully routed nets, `1` net with explicit gaps ở chế độ OOC), Power `0.305 W` (`0.016 W` dynamic + `0.288 W` static). **Lưu ý:** chỉ số post-route là **OOC register-to-register** (chưa áp `set_input_delay`/`set_output_delay` do chế độ OOC không có IOBUF).
 - **Chờ chạy trên `vm1` (LAN trường) & UVM:**
   - `reports/syn/*` và `reports/pnr/*` hiện vẫn là kết quả **Single-Core baseline** (`u_cpu`, 17/11/2026); `reports/syn/frequency_sweep_summary.md` đang trống — cần chạy lại `sim`, `syn`, `sweep`, `lec`, `pnr`, `tempus` cho netlist Dual-Core (`u_cpu0`/`u_cpu1`).
   - Dual-Core `TEST 5B` (SMP `SPINLOCK`/`MBOX`/`MINSTRET1`/`WDT`) và coverage UVM chưa chạy mô phỏng ở local theo quy tắc workspace.

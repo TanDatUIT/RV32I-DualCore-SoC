@@ -27,6 +27,9 @@
 module soc_bus (
     input  wire        i_clk,
     input  wire        i_resetn,
+    input  wire        i_cpu0_soft_rst,
+    input  wire        i_cpu1_soft_rst,
+    input  wire        i_dma_soft_rst,
 
     // Master 0A: CPU0 instruction fetch
     input  wire        i_imem0_req,
@@ -170,10 +173,12 @@ module soc_bus (
 
     reg [1:0]  reg_isram_state;
     reg        reg_imem_rr;     // 0 = prefer CPU0 next, 1 = prefer CPU1 next
+    reg        reg_isram_drop;  // suppress orphan I-SRAM ready if master soft-reset
 
     reg [1:0]  reg_d_state;
     reg [1:0]  reg_d_master;    // active master on Data/MMIO channel
     reg [1:0]  reg_d_rr_ptr;    // round-robin priority pointer
+    reg        reg_d_drop;      // suppress orphan D-Bus ready if master soft-reset
     reg [31:0] reg_d_addr;
     reg        reg_d_we;
     reg [3:0]  reg_d_be;
@@ -246,19 +251,26 @@ module soc_bus (
         end
     end
 
-    assign o_imem0_ready = (reg_isram_state == LP_IS_IMEM0) && i_isram_ready;
+    wire w_isram_master_rst = ((reg_isram_state == LP_IS_IMEM0) && i_cpu0_soft_rst) ||
+                              ((reg_isram_state == LP_IS_IMEM1) && i_cpu1_soft_rst);
+
+    assign o_imem0_ready = (reg_isram_state == LP_IS_IMEM0) && i_isram_ready &&
+                           !reg_isram_drop && !i_cpu0_soft_rst;
     assign o_imem0_rdata = o_imem0_ready ? i_isram_rdata : 32'd0;
 
-    assign o_imem1_ready = (reg_isram_state == LP_IS_IMEM1) && i_isram_ready;
+    assign o_imem1_ready = (reg_isram_state == LP_IS_IMEM1) && i_isram_ready &&
+                           !reg_isram_drop && !i_cpu1_soft_rst;
     assign o_imem1_rdata = o_imem1_ready ? i_isram_rdata : 32'd0;
 
     always @(posedge i_clk or negedge i_resetn) begin : p_isram_arb
         if (!i_resetn) begin
             reg_isram_state <= LP_IS_IDLE;
             reg_imem_rr     <= 1'b0;
+            reg_isram_drop  <= 1'b0;
         end else begin
             case (reg_isram_state)
                 LP_IS_IDLE: begin
+                    reg_isram_drop <= 1'b0;
                     if (w_dbus_wants_isram) begin
                         reg_isram_state <= LP_IS_DBUS;
                     end else if (w_pick_imem0) begin
@@ -270,13 +282,23 @@ module soc_bus (
                     end
                 end
                 LP_IS_IMEM0,
-                LP_IS_IMEM1,
+                LP_IS_IMEM1: begin
+                    if (i_isram_ready) begin
+                        reg_isram_state <= LP_IS_IDLE;
+                        reg_isram_drop  <= 1'b0;
+                    end else if (w_isram_master_rst) begin
+                        reg_isram_drop  <= 1'b1;
+                    end
+                end
                 LP_IS_DBUS: begin
                     if (i_isram_ready) begin
                         reg_isram_state <= LP_IS_IDLE;
                     end
                 end
-                default: reg_isram_state <= LP_IS_IDLE;
+                default: begin
+                    reg_isram_state <= LP_IS_IDLE;
+                    reg_isram_drop  <= 1'b0;
+                end
             endcase
         end
     end
@@ -433,6 +455,10 @@ module soc_bus (
         w_sel_spi                           ? i_spi_rdata    :
         w_sel_sys                           ? i_sys_rdata    : 32'd0;
 
+    wire w_d_master_rst = ((reg_d_master == LP_M_CPU0) && i_cpu0_soft_rst) ||
+                          ((reg_d_master == LP_M_CPU1) && i_cpu1_soft_rst) ||
+                          ((reg_d_master == LP_M_DMA)  && i_dma_soft_rst);
+
     always @(*) begin : p_dbus_rsp
         o_dmem0_ready = 1'b0;
         o_dmem0_rdata = 32'd0;
@@ -443,15 +469,15 @@ module soc_bus (
         if (reg_d_state == LP_D_RESP) begin
             case (reg_d_master)
                 LP_M_CPU0: begin
-                    o_dmem0_ready = 1'b1;
+                    o_dmem0_ready = !i_cpu0_soft_rst;
                     o_dmem0_rdata = reg_d_rdata;
                 end
                 LP_M_CPU1: begin
-                    o_dmem1_ready = 1'b1;
+                    o_dmem1_ready = !i_cpu1_soft_rst;
                     o_dmem1_rdata = reg_d_rdata;
                 end
                 default: begin
-                    o_dma_ready   = 1'b1;
+                    o_dma_ready   = !i_dma_soft_rst;
                     o_dma_rdata   = reg_d_rdata;
                 end
             endcase
@@ -463,6 +489,7 @@ module soc_bus (
             reg_d_state      <= LP_D_IDLE;
             reg_d_master     <= LP_M_CPU0;
             reg_d_rr_ptr     <= LP_M_CPU0;
+            reg_d_drop       <= 1'b0;
             reg_d_addr       <= 32'd0;
             reg_d_we         <= 1'b0;
             reg_d_be         <= 4'd0;
@@ -474,6 +501,7 @@ module soc_bus (
 
             case (reg_d_state)
                 LP_D_IDLE: begin
+                    reg_d_drop <= 1'b0;
                     if (w_grant_valid) begin
                         reg_d_master <= w_grant_id;
                         reg_d_rr_ptr <= w_next_rr_ptr;
@@ -491,7 +519,14 @@ module soc_bus (
                     end
                     if (w_dslave_ready) begin
                         reg_d_rdata <= w_dslave_rdata;
-                        reg_d_state <= LP_D_RESP;
+                        reg_d_drop  <= 1'b0;
+                        if (reg_d_drop || w_d_master_rst) begin
+                            reg_d_state <= LP_D_IDLE;
+                        end else begin
+                            reg_d_state <= LP_D_RESP;
+                        end
+                    end else if (w_d_master_rst) begin
+                        reg_d_drop <= 1'b1;
                     end
                 end
 
@@ -499,7 +534,10 @@ module soc_bus (
                     reg_d_state <= LP_D_IDLE;
                 end
 
-                default: reg_d_state <= LP_D_IDLE;
+                default: begin
+                    reg_d_state <= LP_D_IDLE;
+                    reg_d_drop  <= 1'b0;
+                end
             endcase
         end
     end

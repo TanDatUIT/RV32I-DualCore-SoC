@@ -127,7 +127,9 @@ catch { set_db write_vlog_unconnected_port_style none }
 # ------------------------------------------------------------------------------
 catch { redirect [file join $RPT_DIR area.rpt]           { report_area -detail } }
 catch { redirect [file join $RPT_DIR timing.rpt]         { report_timing -max_paths 20 } }
-catch { redirect [file join $RPT_DIR timing_summary.rpt] { report_timing -path_type summary -max_paths 20 } }
+if {[catch { redirect [file join $RPT_DIR timing_summary.rpt] { report_timing -summary } }]} {
+    catch { redirect [file join $RPT_DIR timing_summary.rpt] { report_timing -max_paths 20 } }
+}
 catch { redirect [file join $RPT_DIR timing_lint.rpt]    { report_timing -lint } }
 catch { redirect [file join $RPT_DIR qor.rpt]            { report_qor } }
 catch { redirect [file join $RPT_DIR power.rpt]          { report_power } }

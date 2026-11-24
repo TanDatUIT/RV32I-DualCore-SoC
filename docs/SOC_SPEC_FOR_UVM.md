@@ -42,7 +42,8 @@ flowchart TB
     BUS <--> SYS
     SYS -.->|o_wdt_rst| CPU0
     SYS -.->|o_core1_rst / o_core1_boot_pc| CPU1
-    SYS -.->|o_boot_lock| BUS
+    SYS -.->|o_wdt_rst| DMA
+    SYS -.->|o_boot_lock / o_wdt_rst / o_core1_rst| BUS
 ```
 
 ---
@@ -81,7 +82,12 @@ Parameter: `PR_UART_CLKS_PER_BIT` (mặc định `868` cho 115200 baud @ 100 MHz
 | `0x2000_0200 – 0x2000_02FF` | 256 B | `u_gpio` | GPIO 16-bit (`DATA_IN`, `DATA_OUT`, `OE`). |
 | `0x2000_0300 – 0x2000_03FF` | 256 B | `u_crc` | HW CRC-32 (IEEE 802.3). |
 | `0x2000_0400 – 0x2000_04FF` | 256 B | `u_spi` | SPI Master 8-bit full-duplex, 4 modes. |
-| `0x2000_0500 – 0x2000_05FF` | 256 B | `u_sysctrl` | `BOOT_LOCK`, Watchdog Timer, `MCYCLE`/`MINSTRET`, `SOC_ID`. |
+| `0x2000_0500 – 0x2000_05FF` | 256 B | `u_sysctrl` | `BOOT_LOCK`, Watchdog Timer, `MCYCLE`/`MINSTRET`, `SOC_ID`, Dual-Core SMP (`0x24–0x3C`). |
+
+> **Lưu ý giao thức Bus cho Team UVM:**
+> - Chỉ `I-SRAM` và `D-SRAM` hỗ trợ ghi lẻ byte/halfword (`sb`/`sh` qua `i_be[3:0]`). Toàn bộ các slave MMIO (`0x1000_xxxx`, `0x2000_xxxx`) chỉ nhận truy cập **word 32-bit căn chẵn (`lw`/`sw`)** và không có cổng `i_be`.
+> - `GPIO.DATA_IN` (`0x2000_0200`) đi qua bộ đồng bộ 2-FF nội bộ (`reg_gpio_in_sync1/2`), có độ trễ 2 chu kỳ `i_clk` từ chân `i_gpio_in` vào thanh ghi đọc.
+> - Khi Watchdog hết hạn (`o_wdt_rst = 1`), `u_dma` hủy burst đang chạy (`i_soft_rst`) và `u_bus` (nhận `o_wdt_rst` cho CPU0/DMA và `o_core1_rst` cho CPU1) chặn xung `ready` mồ côi trả về master bị reset trong khi vẫn để slave nhiều chu kỳ hoàn tất sạch mà không treo bus.
 
 ---
 
@@ -129,7 +135,7 @@ Tính tích ma trận có dấu $C_{4\times 4} = A_{4\times 4} \times B_{4\times
 | | `0x04` | `RXDATA` | R | `[7:0]` byte thu mới nhất (đọc xóa `rx_valid`) |
 | | `0x08` | `STATUS` | R | `[0]` `tx_busy`, `[1]` `rx_valid` |
 | | `0x0C` | `CTRL` | RW | `[0]` `en` |
-| **GPIO** | `0x00` | `DATA_IN` | R | `[15:0]` đọc trực tiếp `i_gpio_in` |
+| **GPIO** | `0x00` | `DATA_IN` | R | `[15:0]` đọc `i_gpio_in` qua bộ đồng bộ 2-FF (độ trễ 2 chu kỳ) |
 | | `0x04` | `DATA_OUT` | RW | `[15:0]` xuất ra `o_gpio_out` |
 | | `0x08` | `OE` | RW | `[15:0]` xuất ra `o_gpio_oe` |
 
@@ -216,7 +222,7 @@ Chuẩn **IEEE 802.3** (đa thức phản xạ `0xEDB8_8320`, init `0xFFFF_FFFF`
 ### 5.3 SVA Assertions gợi ý gắn qua `bind`
 1. **Boot-Lock Immutability:** Khi `o_boot_lock == 1`, mọi giao dịch ghi vào `0x0000_0000..0x0000_01FF` không được bật `o_isram_we` trên `u_isram_ctrl` và phải dựng cờ `o_boot_lock_viol`.
 2. **One-Cycle Watchdog Pulse:** `o_wdt_rst` chỉ lên `1` đúng 1 chu kỳ xung nhịp khi `reg_wdt_en && reg_wdt_cnt == 0`, đồng thời đưa `core1_en` về `0`.
-3. **Handshake Stability:** Khi `o_dmem_req` hoặc `o_dma_req` lên `1`, địa chỉ/we/be/wdata phải giữ ổn định cho tới khi `ready` lên `1`.
+3. **Handshake Stability:** Khi `o_dmem_req` hoặc `o_dma_req` lên `1`, địa chỉ/we/be/wdata phải giữ ổn định cho tới khi `ready` lên `1` — ngoại trừ khi `i_soft_rst == 1` (`o_wdt_rst` hoặc `o_core1_rst`), khi đó `o_dmem_req`/`o_dma_req` được phép hạ sớm và `u_bus` sẽ chặn `ready` mồ côi (trên kênh I-Fetch `o_imem_req`, `o_imem_addr` cũng được phép chuyển sang đích nhảy khi `reg_discard == 1` lúc đang chờ bus, và core tự hủy word trả về cũ).
 4. **Core 1 Reset Isolation:** Khi `core1_en == 0` (hoặc `w_core1_rst == 1`), `u_cpu1` không được phát `o_imem_req` hay `o_dmem_req` lên `u_bus`.
 5. **Round-Robin Zero Starvation:** Nếu `i_dmem0_req`, `i_dmem1_req`, và `i_dma_req` cùng giữ ở `1`, mọi master đều phải được cấp bus trong tối đa 3 lượt phục vụ Data/MMIO liên tiếp.
 

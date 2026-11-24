@@ -16,6 +16,7 @@
 module soc_dma (
     input  wire        i_clk,
     input  wire        i_resetn,
+    input  wire        i_soft_rst,
 
     // Slave MMIO interface
     input  wire        i_req,
@@ -63,7 +64,7 @@ module soc_dma (
     wire w_busy = (reg_state != LP_ST_IDLE);
 
     assign o_ready     = i_req;
-    assign o_dma_req   = (reg_state == LP_ST_RD) || (reg_state == LP_ST_WR);
+    assign o_dma_req   = !i_soft_rst && ((reg_state == LP_ST_RD) || (reg_state == LP_ST_WR));
     assign o_dma_we    = (reg_state == LP_ST_WR);
     assign o_dma_be    = 4'b1111;
     assign o_dma_addr  = (reg_state == LP_ST_WR) ? {reg_cur_dst[31:2], 2'b00}
@@ -97,6 +98,10 @@ module soc_dma (
             reg_cur_dst   <= 32'd0;
             reg_rem       <= 10'd0;
             reg_buf       <= 32'd0;
+        end else if (i_soft_rst) begin
+            reg_state     <= LP_ST_IDLE;
+            reg_rem       <= 10'd0;
+            reg_done      <= 1'b0;
         end else begin
             // Clear sticky done on STATUS read (only when idle or not finishing simultaneously)
             if (i_req && !i_we && (w_reg_sel == LP_REG_STATUS)) begin

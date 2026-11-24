@@ -49,10 +49,11 @@ for item in "${FREQS[@]}"; do
     AREA="N/A"
     POWER="N/A"
 
-    # Genus 21.10 reports timing in ps and total power in W
+    # Genus 21.10 reports timing in ps and total power in W.
+    # Match Cost Group row (NF>=4: "clk <slack_ps> <tns_ps> <viol>") rather than Clock Period row (NF==2).
     if [ -f "$QOR_FILE" ]; then
-        WNS=$(awk '/^[[:space:]]*clk[[:space:]]+/ {printf "%.3f", $2/1000.0; exit}' "$QOR_FILE" || true)
-        TNS=$(awk '/^[[:space:]]*clk[[:space:]]+/ {printf "%.3f", $3/1000.0; exit}' "$QOR_FILE" || true)
+        WNS=$(awk '/^[[:space:]]*clk[[:space:]]+/ && NF>=4 && $2 ~ /^-?[0-9]/ {printf "%.3f", $2/1000.0; exit}' "$QOR_FILE" || true)
+        TNS=$(awk '/^[[:space:]]*clk[[:space:]]+/ && NF>=4 && $3 ~ /^-?[0-9]/ {printf "%.3f", $3/1000.0; exit}' "$QOR_FILE" || true)
         AREA=$(awk '/^Total Area/ {print $NF; exit}' "$QOR_FILE" || true)
         [ -z "$WNS" ] && WNS="N/A"
         [ -z "$TNS" ] && TNS="N/A"

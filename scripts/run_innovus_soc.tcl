@@ -111,11 +111,11 @@ foreach ptr $macro_ptrs {
     set my [expr {round($my / 1.71) * 1.71}]
 
     placeInstance $m_name [list $mx $my] R0 -fixed
-    addHaloToBlock 5 5 5 5 $m_name
+    addHaloToBlock 8 8 8 8 $m_name
     createPlaceBlockage -type hard \
         -box [list $mx $my [expr {$mx + $MACRO_W}] [expr {$my + $MACRO_H}]] \
         -name "SRAM_MACRO_BLOCK_$idx"
-    puts "\[innovus\] Macro #$idx ($m_name) placed at ($mx, $my) R0 with 5um halo"
+    puts "\[innovus\] Macro #$idx ($m_name) placed at ($mx, $my) R0 with 8um halo"
     incr idx
 }
 
@@ -285,6 +285,7 @@ if {![file exists $OUT_DIR/${DESIGN}_final_pr.v]} {
     saveNetlist $OUT_DIR/${DESIGN}_final_pr.v
 }
 defOut -floorplan -netlist -routing $OUT_DIR/${DESIGN}_final.def
+catch { write_sdf $OUT_DIR/${DESIGN}.sdf }
 
 set map_file $PDK_ROOT/gpdk045.map
 if {![file exists $map_file]} { set map_file $PDK_ROOT/streamOut.map }
@@ -299,6 +300,7 @@ puts ">>> INNOVUS DONE"
 puts ">>> Netlist (GLS) : $OUT_DIR/${DESIGN}_final_pr.v"
 puts ">>> Netlist (LEC) : $OUT_DIR/${DESIGN}_pnr_lec.v"
 puts ">>> SPEF          : $OUT_DIR/$DESIGN.spef"
+puts ">>> SDF           : $OUT_DIR/$DESIGN.sdf"
 puts ">>> DEF           : $OUT_DIR/${DESIGN}_final.def"
 puts ">>> GDSII         : $OUT_DIR/$DESIGN.gds"
 puts ">>> Reports       : $RPT_ROOT"
