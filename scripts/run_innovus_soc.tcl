@@ -11,10 +11,33 @@
 set DESIGN     soc_top
 set SCRIPT_DIR [file dirname [file normalize [info script]]]
 set SOC_ROOT   [file normalize [file join $SCRIPT_DIR ..]]
-set WORK       $SOC_ROOT/work_pnr
-set DBS        $WORK/DBS
-set OUT_DIR    $SOC_ROOT/outputs
-set RPT_ROOT   $SOC_ROOT/reports/pnr
+
+set RUN_TAG ""
+if {[info exists ::env(SOC_RUN_TAG)] && $::env(SOC_RUN_TAG) ne ""} {
+    set RUN_TAG $::env(SOC_RUN_TAG)
+}
+
+set TARGET_UTIL 0.55
+if {[info exists ::env(SOC_UTIL)] && $::env(SOC_UTIL) ne ""} {
+    set TARGET_UTIL $::env(SOC_UTIL)
+}
+
+if {$RUN_TAG ne ""} {
+    set WORK     $SOC_ROOT/work_pnr/area_sweep/$RUN_TAG
+    set DBS      $WORK/DBS
+    set OUT_DIR  $SOC_ROOT/outputs/area_sweep/$RUN_TAG
+    set RPT_ROOT $SOC_ROOT/reports/pnr/area_sweep/$RUN_TAG
+} else {
+    set WORK     $SOC_ROOT/work_pnr
+    set DBS      $WORK/DBS
+    set OUT_DIR  $SOC_ROOT/outputs
+    set RPT_ROOT $SOC_ROOT/reports/pnr
+}
+
+set NETLIST_IN $SOC_ROOT/outputs/soc_syn.v
+if {[info exists ::env(SOC_NETLIST)] && $::env(SOC_NETLIST) ne ""} {
+    set NETLIST_IN $::env(SOC_NETLIST)
+}
 
 if {[info exists ::env(PDK)]} {
     set PDK_ROOT $::env(PDK)
@@ -35,13 +58,16 @@ foreach d [list $WORK $DBS $OUT_DIR \
     file mkdir $d
 }
 
-if {![file exists $OUT_DIR/soc_syn.v]} {
-    error "Missing $OUT_DIR/soc_syn.v - run scripts/run_genus_soc.tcl first"
+if {![file exists $NETLIST_IN]} {
+    error "Missing $NETLIST_IN - run scripts/run_genus_soc.tcl first"
 }
 
 puts "=============================================================="
-puts "\[innovus\] SOC_ROOT = $SOC_ROOT"
-puts "\[innovus\] PDK_ROOT = $PDK_ROOT"
+puts "\[innovus\] SOC_ROOT    = $SOC_ROOT"
+puts "\[innovus\] PDK_ROOT    = $PDK_ROOT"
+puts "\[innovus\] RUN_TAG     = $RUN_TAG"
+puts "\[innovus\] TARGET_UTIL = $TARGET_UTIL"
+puts "\[innovus\] NETLIST_IN  = $NETLIST_IN"
 puts "=============================================================="
 
 setMultiCpuUsage -localCpu 1   ;# licence is 1 CPU on vm1
@@ -49,7 +75,7 @@ setMultiCpuUsage -localCpu 1   ;# licence is 1 CPU on vm1
 # ------------------------------------------------------------------------------
 # 1. init_design (2-corner MMMC: Slow Setup + Fast Hold)
 # ------------------------------------------------------------------------------
-set init_verilog   $OUT_DIR/soc_syn.v
+set init_verilog   $NETLIST_IN
 set init_top_cell  $DESIGN
 set init_lef_file  [list \
     $PDK_ROOT/lef/gsclib045_tech.lef \
@@ -65,8 +91,8 @@ report_clocks
 # ------------------------------------------------------------------------------
 # 2. Floorplan: die/core + Dual-SRAM Hard Macro Placement
 # ------------------------------------------------------------------------------
-# Target utilisation 55 % leaves margin for CTS, hold buffers & ECO
-floorPlan -site CoreSite -r 1.0 0.55 15 15 15 15
+# Target utilisation (default 0.55; overridable via SOC_UTIL for Faraday PPA sweep)
+floorPlan -site CoreSite -r 1.0 $TARGET_UTIL 15 15 15 15
 
 set core_box [dbGet top.fPlan.coreBox]
 while {[llength $core_box] == 1 && [llength [lindex $core_box 0]] > 1} {

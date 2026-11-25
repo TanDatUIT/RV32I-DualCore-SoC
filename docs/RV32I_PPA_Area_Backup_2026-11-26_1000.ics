@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//TanDatUIT//RV32I-PPA-Backup//VI
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:rv32i-ppa-backup-20261126-1000@tandatuit
+DTSTAMP:20261125T023500Z
+DTSTART;TZID=Asia/Ho_Chi_Minh:20261126T100000
+DTEND;TZID=Asia/Ho_Chi_Minh:20261126T110000
+SUMMARY:[Dự phòng VM1] Kiểm tra & kéo kết quả PPA Area-vs-Power 100MHz (RV32I SoC trên vm1)
+DESCRIPTION:Kiểm tra screen rv32i_pd và rv32i_ppa_area trên vm1, kéo báo cáo về máy local nếu hôm nay chưa xong:\n1) vm1 'screen -ls; cat ~/TanDat/Final_Project_SoC_datdat/work_pnr/pipeline_status.txt; cat ~/TanDat/Final_Project_SoC_datdat/work_pnr/area_sweep/sweep_status.txt'\n2) cd ~/Projects/1_Study/ChuyenDe_VM1/Final_Project_SoC_datdat && ./scripts/pull_results.sh\n3) Xem bảng Faraday PPA: reports/pnr/area_ppa_tradeoff_100mhz.md
+LOCATION:UIT Campus LAN (vm1)
+BEGIN:VALARM
+TRIGGER:-PT15M
+ACTION:DISPLAY
+DESCRIPTION:Nhắc kiểm tra kết quả PPA RV32I trên vm1
+END:VALARM
+END:VEVENT
+END:VCALENDAR

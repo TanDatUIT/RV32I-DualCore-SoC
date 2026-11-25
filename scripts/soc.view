@@ -44,7 +44,11 @@ create_delay_corner -name delay_corner_fast \
     -rc_corner   {rc_best}
 
 # 4. Constraint Mode
-set _sdc $_soc/outputs/soc_syn.sdc
+if {[info exists ::env(SOC_SDC)] && $::env(SOC_SDC) ne ""} {
+    set _sdc $::env(SOC_SDC)
+} else {
+    set _sdc $_soc/outputs/soc_syn.sdc
+}
 if {![file exists $_sdc]} {
     set _sdc $_soc/sdc/soc.sdc
 }
