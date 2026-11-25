@@ -30,10 +30,8 @@ if {![file exists $spef]} {
 }
 
 puts ">>> (TEMPUS) reading slow (max) and fast (min) libraries"
-read_liberty -max $PDK/lib/slow_vdd1v0_basiccells.lib
-read_liberty -max $PDK/lib/sram_2k_macro.lib
-read_liberty -min $PDK/lib/fast_vdd1v0_basicCells.lib
-read_liberty -min $PDK/lib/sram_2k_macro.lib
+read_lib -max [list $PDK/lib/slow_vdd1v0_basiccells.lib $PDK/lib/sram_2k_macro.lib]
+read_lib -min [list $PDK/lib/fast_vdd1v0_basicCells.lib $PDK/lib/sram_2k_macro.lib]
 
 puts ">>> (TEMPUS) netlist + set_top_module + SDC + SPEF"
 read_verilog $netlist

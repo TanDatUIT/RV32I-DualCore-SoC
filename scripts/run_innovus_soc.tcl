@@ -187,7 +187,7 @@ addStripe -nets {VDD VSS} -layer Metal9 -direction horizontal \
 # 3d. Standard-cell followpins + macro pin power connections
 sroute -connect {corePin blockPin floatingStripe} \
     -layerChangeRange {Metal1 Metal11} \
-    -corePinTarget {firstRing} \
+    -corePinTarget {firstAfterRowEnd} \
     -blockPinTarget {nearestTarget} \
     -floatingStripeTarget {ring} \
     -allowJogging 1 -allowLayerChange 1 \

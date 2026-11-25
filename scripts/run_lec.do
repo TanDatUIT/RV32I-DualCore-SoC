@@ -7,15 +7,12 @@
 
 set log file reports/lec/lec_soc.log -replace
 
-// 1. Read Liberty technology & macro libraries
+// 1. Read Liberty technology & macro libraries (expand paths inside tclmode)
 tclmode
 set pdk_dir [expr {[info exists ::env(PDK)] ? $::env(PDK) : "$::env(HOME)/PDK_GPDK45"}]
 set rev_net [expr {[info exists ::env(LEC_REVISED)] ? $::env(LEC_REVISED) : "outputs/soc_syn.v"}]
+vpx read library -liberty -both "$pdk_dir/lib/slow_vdd1v0_basiccells.lib" "$pdk_dir/lib/sram_2k_macro.lib"
 vpxmode
-
-read library -liberty -both \
-    $pdk_dir/lib/slow_vdd1v0_basiccells.lib \
-    $pdk_dir/lib/sram_2k_macro.lib
 
 // 2. Read Golden RTL (Verilog-2001)
 read design -verilog2k -golden \
@@ -37,7 +34,9 @@ read design -verilog2k -golden \
     rtl/soc_top.v
 
 // 3. Read Revised Netlist (Post-Syn or Post-PnR)
-read design -verilog -revised $rev_net
+tclmode
+vpx read design -verilog -revised "$rev_net"
+vpxmode
 
 set root module soc_top -both
 
