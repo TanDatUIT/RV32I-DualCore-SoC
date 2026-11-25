@@ -84,6 +84,11 @@ EOF
         echo "Unsupported mode: $MODE (use rtl|syn|pnr)" >&2
         exit 2
     fi
+
+    if grep -q '\[FATAL\]' "$log" || ! grep -q 'PASS' "$log"; then
+        echo "[-] Xcelium $tb ($MODE) FAILED! See $log" >&2
+        exit 1
+    fi
 }
 
 case "$TEST" in
