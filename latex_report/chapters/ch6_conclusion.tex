@@ -1,0 +1,58 @@
+% ==============================================================================
+% CHƯƠNG 6: KẾT LUẬN, HẬU KIỂM ĐỘC LẬP VÀ HƯỚNG PHÁT TRIỂN
+% ==============================================================================
+\chapter{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+
+\section{Tổng kết Kết quả Đạt được}
+Nhóm \textbf{PDK} đã hoàn thành toàn diện đồ án cuối khóa học phần \textbf{CE434.R11 -- Chuyên đề thiết kế vi mạch 1}, vượt xa bộ chỉ tiêu tối thiểu của môn học ở cả ba phương diện kiến trúc, kiểm chứng và tối ưu hóa vật lý ASIC trên tiến trình \textbf{Cadence GPDK 45nm}:
+\begin{enumerate}[leftmargin=1.2cm, itemsep=2.5pt]
+  \item \textbf{Kiến trúc Dual-Core RV32I SoC hoàn chỉnh:} Tích hợp 2 lõi RV32I 5 tầng SMP, 2 Hard Macro SRAM ($8\text{ KB}$ Harvard), Bus 3-Master Round-Robin, DMA, Systolic $4\times 4$ Mini-NPU, Secure UART Bootloader + HW CRC-32 + Boot-Lock, Watchdog Timer, SPI Master 4-Mode, UART, Timer, GPIO và Hardware Performance Counters (16/16 module sạch Verilator lint $0$ lỗi / $0$ cảnh báo).
+  \item \textbf{Chuỗi kiểm chứng 5 tầng đồng nhất $100\%$:} Xcelium RTL PASS $2/2$; QuestaSim \texttt{UVM-1.1d} regression PASS $5/5$ ($0$ mismatch, $0$ lỗi SVA, $70{,}01\%$ total coverage, $94{,}87\%$ FSM States); Conformal LEC PASS $3/3$ với \textbf{$0$ Non-equivalent} trên cả netlist tổng hợp, Base55 Post-PnR và FP6 ICG Post-ECO; Xcelium Post-PnR GLS PASS $3/3$ khớp chu kỳ tuyệt đối với RTL ($2.991$ chu kỳ, $\text{CPI}_{\text{Dual-Core}}=2{,}92$).
+  \item \textbf{Đột phá PPA chuẩn Faraday @ $100\text{ MHz}$:} Khảo sát đầy đủ 7 kịch bản Area--Power chứng minh định lượng vùng \textit{Sweet Spot} ($60\text{--}70\%$) và bức tường mật độ \textit{Density Wall} ($>90\%$ thực tế ở $78\text{--}85\%$). Cấu hình tối ưu \textbf{\texttt{FP6 (ICG 65\%, Post-ECO)}} đạt đóng kín \textbf{Setup $+0{,}034\text{ ns}$ ($0$ vi phạm)}, \textbf{Hold $+0{,}142\text{ ns}$ ($0$ vi phạm)}, \textbf{$0$ DRC / $0$ Antenna / $0$ Connectivity / $0$ MaxCap}, giảm \textbf{$21{,}8\%$ diện tích Die} ($135.382{,}4\ \mu\text{m}^2$) và cắt giảm \textbf{$49{,}0\%$ tổng công suất} xuống \textbf{$1{,}6679\text{ mW}$} ($0{,}8996\text{ mW}$ theo Voltus/Tempus Activity Propagation), đạt $99{,}3\text{ MHz}$ ngay cả dưới kiểm định Tempus 2-View MMMC độc lập.
+\end{enumerate}
+
+\section{Quy trình Hậu kiểm Độc lập 2 Vòng (\texttt{soc-post-run-audit})}
+Nhằm đảm bảo mọi con số trong báo cáo đều trung thực tuyệt đối với dữ liệu đo trên đĩa, nhóm áp dụng quy trình hậu kiểm độc lập 2 vòng ở chế độ chỉ đọc (\textit{read-only audit}) đối chiếu trực tiếp toàn bộ log RTL, UVM, Genus, Conformal LEC, Innovus 7 điểm, Tempus và GLS:
+\begin{itemize}[leftmargin=1.2cm, itemsep=2pt]
+  \item \textbf{Vòng 1:} Phát hiện 4 điểm kỹ thuật cần hoàn thiện gồm: thiết lập \texttt{add notranslate} và mô hình hằng tuần tự cho Conformal LEC; lỗi Single-View trộn 2 góc PVT trong kịch bản Tempus ban đầu; $-3\text{ ps}$ Setup và $1$ lỗi Metal1 DRC trên \texttt{FP6}; chuẩn hóa nhãn trạng thái bảng Faraday và hoàn thiện Post-PnR GLS cho \texttt{tb\_soc\_bootloader}.
+  \item \textbf{Vòng 2 (Re-Audit sau chỉnh sửa):} Xác nhận đóng sạch toàn bộ lỗi kỹ thuật trên log thật ($0$ \texttt{[CRITICAL]}, $0$ Non-equivalent ở cả 3 chặng LEC, xóa sạch lỗi Hold giả trên Tempus 2-View MMMC, đóng $+0{,}034\text{ ns}$ Setup \& $0$ DRC cho \texttt{FP6}, PASS $3/3$ GLS), đồng thời bổ sung công khai 42 net \texttt{max\_tran}, giải trình CCOpt \texttt{Source Insertion Delay} và giới hạn $109.790$ cảnh báo \texttt{SDFNSB} của kit GPDK45 vào báo cáo cuối cùng.
+\end{itemize}
+
+\section{Hướng Phát triển}
+\begin{itemize}[leftmargin=1.2cm, itemsep=2pt]
+  \item \textbf{Tích hợp DFT Scan Chain \& ATPG:} Mở rộng dòng chảy chèn chuỗi quét (\textit{Scan Insertion}) trên Genus, sắp xếp lại chuỗi quét vật lý (\textit{Scan Reordering} theo ScanDEF) trên Innovus và sinh mẫu kiểm thử Stuck-At / Transition Fault bằng Cadence Modus cho toàn bộ $4.892$ flip-flop của \texttt{soc\_top}.
+  \item \textbf{Siết chặt DRV \texttt{max\_transition} xuống $0$:} Chạy bổ sung vòng ECO tối ưu riêng cho $42$ net datapath vượt $280\text{ ps}$ và tinh chỉnh ràng buộc \texttt{update\_io\_latency} sau CTS để đồng bộ tuyệt đối slack giữa Innovus và Tempus.
+  \item \textbf{Mở rộng sang tiến trình thương mại:} Chuyển đổi thiết kế sang PDK có đầy đủ thư viện dòng điện \texttt{.cl}, tệp GDS stdcell/SRAM và khối \texttt{specify} Verilog đầy đủ nhằm thực hiện phân tích Static/Dynamic IR-Drop (Voltus), EM, LVS/DRC foundry và SDF Timing GLS hoàn chỉnh.
+\end{itemize}
+
+% ==============================================================================
+% TÀI LIỆU THAM KHẢO
+% ==============================================================================
+\begin{thebibliography}{9}
+\addcontentsline{toc}{chapter}{TÀI LIỆU THAM KHẢO}
+
+\bibitem{golshan2007}
+K.~Golshan, \textit{Physical Design Essentials: An ASIC Design Implementation Perspective}. Springer, 2007.
+
+\bibitem{riscv_spec}
+A.~Waterman and K.~Asanovi\'c, \textit{The RISC-V Instruction Set Manual, Volume I: Unprivileged ISA}, RISC-V International, 2019.
+
+\bibitem{cadence_genus}
+Cadence Design Systems, \textit{Genus Synthesis Solution User Guide (Version 21.10)}, 2022.
+
+\bibitem{cadence_innovus}
+Cadence Design Systems, \textit{Innovus Implementation System User Guide (Version 21.19)}, 2023.
+
+\bibitem{cadence_tempus}
+Cadence Design Systems, \textit{Tempus Timing Signoff Solution User Guide (Version 23.14)}, 2024.
+
+\bibitem{cadence_lec}
+Cadence Design Systems, \textit{Conformal Equivalence Checking User Guide (Version 24.10)}, 2024.
+
+\bibitem{faraday_pd}
+Faraday Technology Corporation, \textit{Physical Design Knowledge Sharing -- Area vs. Power PPA Trade-off Methodology}, Seminar Slides, 2026.
+
+\bibitem{uit_ce434}
+Khoa Kỹ thuật Máy tính -- Trường Đại học Công nghệ Thông tin, ĐHQG-HCM, \textit{Tài liệu bài giảng và hướng dẫn thực hành học phần CE434 -- Chuyên đề thiết kế vi mạch 1 (GPDK 45nm)}, 2026.
+
+\end{thebibliography}

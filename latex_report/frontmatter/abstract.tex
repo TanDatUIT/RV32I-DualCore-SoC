@@ -1,0 +1,33 @@
+% ==============================================================================
+% TÓM TẮT ĐỒ ÁN & PHÂN CÔNG THÀNH VIÊN NHÓM PDK
+% ==============================================================================
+\chapter*{TÓM TẮT}
+\addcontentsline{toc}{chapter}{TÓM TẮT}
+
+Báo cáo trình bày quy trình thiết kế, kiểm chứng chức năng đa tầng và hiện thực hóa vật lý hoàn chỉnh từ mức truyền thanh ghi đến mặt nạ bố cục (\textit{RTL-to-GDSII}) cho một hệ thống trên chip (\textit{System-on-Chip -- SoC}) \textbf{Dual-Core RISC-V RV32I} trên tiến trình công nghệ \textbf{Cadence GPDK 45nm}. Thay vì chỉ dừng ở mức tối thiểu của học phần (Single-Core RV32I, 1 SRAM macro và tần số tối thiểu $50\text{ MHz}$), nhóm \textbf{PDK} đã mở rộng kiến trúc sang hệ thống \textbf{Dual-Core SMP} (2 lõi pipeline 5 tầng), sử dụng \textbf{2 Hard Macro SRAM} (\texttt{sram\_2k\_macro}, tổng $8\text{ KB}$ tách Harvard I-SRAM / D-SRAM), mạng liên kết \textbf{Bus 3-Master Round-Robin}, bộ truyền DMA, khối tăng tốc \textbf{Systolic Array $4\times 4$ Mini-NPU} kèm tầng hậu xử lý (ReLU, dịch phải số học, bão hòa INT8), khối bảo mật \textbf{Secure UART Bootloader} tích hợp bộ tính \textbf{HW CRC-32} và khóa vùng khởi động (\texttt{BOOT\_LOCK}), bộ giám sát Watchdog Timer, SPI Master 4 chế độ, GPIO, Timer và bộ đếm hiệu năng phần cứng.
+
+Toàn bộ thiết kế được kiểm chứng chặt chẽ qua chuỗi 5 lớp công nghiệp: (1) Verilator lint sạch $0$ lỗi / $0$ cảnh báo; (2) mô phỏng mức RTL trên \textbf{Cadence Xcelium 24.03} đạt $100\%$ PASS cho cả bài tự kiểm tra Dual-Core và Secure Bootloader; (3) bộ kiểm chứng \textbf{UVM-1.1d} kèm 11 khẳng định SVA trên \textbf{QuestaSim 2021.2\_1} đạt $5/5$ lượt regression với $0$ mismatch, $0$ lỗi SVA và độ phủ gộp $70{,}01\%$ ($94{,}87\%$ FSM States); (4) kiểm tra tương đương hình thức \textbf{Cadence Conformal LEC 24.10} đạt \textbf{$100\%$ Equivalent ($0$ Non-equivalent)} ở cả 3 chặng (RTL $\to$ Synthesis, RTL $\to$ Base55 Post-PnR và RTL $\to$ FP6 ICG Post-PnR); và (5) mô phỏng mức cổng sau PnR (\textbf{Post-PnR GLS}) đạt $3/3$ PASS, khớp chu kỳ tuyệt đối với RTL ($2.991$ chu kỳ, $\text{CPI}_{\text{Dual-Core}} = 2{,}92$).
+
+Ở giai đoạn thiết kế vật lý, nhóm thực hiện tổng hợp đa tần số $100\text{--}250\text{ MHz}$ và chèn mạch khóa xung nhịp (\textbf{ICG Clock Gating}, $161$ cell \texttt{TLATNTSCAX*} khóa $94{,}26\%$ flip-flop) trên \textbf{Cadence Genus 21.10}, sau đó thực hiện khảo sát đánh đổi \textbf{PPA chuẩn Faraday gồm 7 kịch bản Area--Power ở cố định $100\text{ MHz}$} trên \textbf{Cadence Innovus 21.19} (2 góc PVT thật: Slow $0{,}9\text{ V}/125^\circ\text{C}$ Setup và Fast $1{,}1\text{ V}/0^\circ\text{C}$ Hold, bật OCV+CPPR) kèm kiểm tra STA độc lập 2-View MMMC trên \textbf{Cadence Tempus 23.14}. Kết quả chứng minh rõ ba vùng vật lý: vùng \textit{Sweet Spot} ($60\text{--}70\%$ utilization), bức tường mật độ \textit{Density Wall} ($>90\%$ mật độ thực tế ở $78\text{--}85\%$ gây sụp đổ timing $-24{,}71\text{ ns}$ và tăng công suất), và cấu hình tối ưu \textbf{FP6 (ICG $65\%$, Post-ECO)} đạt đồng thời: đóng kín \textbf{Setup $\text{WNS}=+0{,}034\text{ ns}$ ($0$ vi phạm)}, \textbf{Hold $\text{WNS}=+0{,}142\text{ ns}$ ($0$ vi phạm)}, \textbf{$0$ DRC / $0$ Antenna / $0$ Connectivity / $0$ MaxCap}, giảm \textbf{$21{,}8\%$ diện tích Die} ($135.382{,}4\ \mu\text{m}^2$) và cắt giảm \textbf{$49{,}0\%$ tổng công suất} xuống còn \textbf{$1{,}6679\text{ mW}$} (so với $3{,}2675\text{ mW}$ ở bản Base55).
+
+\vspace{0.6cm}
+\section*{Bảng phân công nhiệm vụ nhóm PDK}
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{|c|l|c|X|}
+\hline
+\rowcolor{uitlight}
+\textbf{STT} & \textbf{Họ và tên} & \textbf{MSSV} & \textbf{Nội dung phụ trách chính (có thể điều chỉnh trước khi nộp)} \\
+\hline
+1 & Phạm Hoàng Hùng & 23520574 & Quản lý môi trường EDA GPDK45 trên server, phối hợp chạy flow Genus/Innovus/Tempus và kiểm định Sign-off. \\
+\hline
+2 & Bùi Tấn Đạt & 23520244 & Thiết kế kiến trúc Dual-Core RV32I SoC, firmware, xây dựng flow tự động 2-Corner MMMC, khảo sát 7 điểm Faraday PPA, ECO, LEC và tổng hợp báo cáo. \\
+\hline
+3 & Đinh Khánh Đăng & 23520224 & Hỗ trợ kiểm chứng mô phỏng chức năng, kiểm tra ràng buộc SDC/MMMC, đối chiếu log và phân tích kết quả Timing/Power. \\
+\hline
+4 & Phạm Chí Đạt & 23520265 & Hỗ trợ phân tích Floorplan/PDN/Routing/DRC, tổng hợp số liệu bảng biểu và chuẩn bị tài liệu trình bày. \\
+\hline
+\end{tabularx}
+\end{table}
