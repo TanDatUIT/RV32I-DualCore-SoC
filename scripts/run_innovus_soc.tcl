@@ -285,7 +285,7 @@ setAnalysisMode -analysisType onChipVariation -cppr both
 
 timeDesign -postRoute -pathReports -drvReports -slackReports -numPaths 50 \
     -prefix signoff_setup -outDir $RPT_ROOT/signoff
-timeDesign -postRoute -hold -pathReports -drvReports -slackReports -numPaths 50 \
+timeDesign -postRoute -hold -pathReports -slackReports -numPaths 50 \
     -prefix signoff_hold  -outDir $RPT_ROOT/signoff
 
 summaryReport -noHtml -outfile $RPT_ROOT/signoff/design_summary.rpt
