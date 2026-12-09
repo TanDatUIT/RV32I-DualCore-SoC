@@ -83,13 +83,61 @@ Quy trình PnR 7 bước chuẩn hóa trong \texttt{run\_innovus\_soc.tcl} và \
   \item \textbf{Sign-off Extraction \& Export:} Trích xuất RC bằng \texttt{extractRC -effortLevel low} (tương thích GPDK45) xuất \texttt{soc\_top.spef}, \texttt{soc\_top.sdf}, \texttt{soc\_top\_final.def}, \texttt{soc\_top\_final\_pr.v} và mặt nạ bố cục \texttt{soc\_top.gds}.
 \end{enumerate}
 
+\subsection{Theo dõi Tiến độ Từng chặng PnR, Cây Xung nhịp CCOpt và Kiểm định Layout (Chuẩn Lab 03--05)}
+Để đối chiếu định lượng sự hội tụ Timing, mật độ đặt tế bào và tình trạng sạch lỗi vật lý theo đúng cấu trúc báo cáo thực hành Lab 03--05 của học phần CE434, Bảng~\ref{tab:fp6_stage_progression} và Bảng~\ref{tab:fp6_clock_dag_audit} tổng hợp toàn bộ số liệu trích xuất trực tiếp từ chuỗi log của cấu hình tối ưu \texttt{FP6\_icg\_u65} trên server \texttt{vm1}.
+
+\begin{table}[H]
+\centering
+\caption{Tiến độ hội tụ qua 5 chặng PnR của bản tối ưu \texttt{FP6\_icg\_u65} (Chuẩn báo cáo Lab 03--05, $100\text{ MHz}$).}
+\label{tab:fp6_stage_progression}
+\renewcommand{\arraystretch}{1.22}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|c|l|}
+\hline
+\rowcolor{uitlight}
+\textbf{Chặng PnR (\texttt{FP6\_icg\_u65})} & \textbf{Setup WNS/TNS (ns)} & \textbf{Fail Paths} & \textbf{Hold WNS (ns)} & \textbf{Density} & \textbf{DRC / DRV} & \textbf{Ghi chú xác thực từ log \texttt{vm1}} \\
+\hline
+1. Floorplan \& PDN & -- & -- & -- & -- & 0 PDN DRC & $2\times$ SRAM Halo $8\ \mu\text{m}$; Overflow $0{,}00\%\text{ H/V}$ \\
+2. Pre-CTS Placement & $+0{,}013 / 0{,}000$ & 0 / 5.633 & Ideal Clock & 70,32\% & 0 MaxCap/Tran & \texttt{checkPlace}: 0 unplaced, 0 overlap \\
+3. Post-CTS (CCOpt) & $+0{,}041 / 0{,}000$ & 0 / 5.633 & $-0{,}000$ (1 path) & 73,19\% & 0 MaxCap/Tran & Skew $0{,}119\text{ ns}$ (Slow) / $0{,}046\text{ ns}$ (Fast) \\
+\rowcolor{warnamber!10}
+4. Post-Route (Pre-ECO) & $-0{,}003 / -0{,}003$ & 1 / 5.633 & $+0{,}141$ (0 fail) & 73,89\% & 1 Metal1 DRC & Lệch $3\text{ ps}$ Setup \& 1 \texttt{ParallelRunLength} M1 \\
+\rowcolor{passgreen!12}
+\textbf{5. Sign-off (Post-ECO)} & $\mathbf{+0{,}034 / 0{,}000}$ & \textbf{0 / 5.633} & $\mathbf{+0{,}142}$ \textbf{(0 fail)} & \textbf{74,08\% (100\%*)} & \textbf{0 DRC/Ant/Conn} & \texttt{eco\_fp6\_golden.tcl} + \texttt{FILL64..FILL1} sạch 100\% \\
+\hline
+\end{tabular}%
+}
+\vspace{2pt}
+\par\raggedright\scriptsize\textit{Ghi chú:} (*) Mật độ $74{,}08\%$ tính trên tế bào chuẩn hoạt động và đạt $100{,}00\%$ phủ hàng sau khi chèn đầy đủ \texttt{FILL64..FILL1}.
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Kiểm kê cây xung nhịp CCOpt (\texttt{clock\_trees.rpt}) và bảng kiểm định sạch lỗi Layout (\texttt{FP6\_icg\_u65}).}
+\label{tab:fp6_clock_dag_audit}
+\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{3.35cm}|>{\raggedright\arraybackslash}X||>{\raggedright\arraybackslash}p{3.15cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\rowcolor{uitlight}
+\textbf{Clock DAG (Lab 04)} & \textbf{Giá trị đo thực tế} & \textbf{Clean Layout (Lab 05)} & \textbf{Kết quả \texttt{FP6\_icg\_u65}} \\
+\hline
+Clock Buf / Inv & $196$ Buf $\cdot$ $0$ Inv ($423{,}74\ \mu\text{m}^2$) & Placement (\texttt{checkPlace}) & $21.911$ placed ($359$ fixed), $0$ unplaced, $0$ overlap \\
+Integrated Clock Gates & $161$ ICG \texttt{TLATNTSCAX*} ($1.645{,}70\ \mu\text{m}^2$) & Global Route Overflow & $0{,}00\%\text{ H} + 0{,}00\%\text{ V}$ (11 lớp M1--M11) \\
+Tổng Cells / Sinks & $357$ cells $\cdot$ $4.894$ sinks ($0$ unconstrained) & Geometry DRC (\texttt{drc\_fixed}) & $1$ lỗi M1 (Pre-ECO) $\to$ \textcolor{passgreen}{\textbf{0 vi phạm (PASS)}} \\
+Slow Setup ($0{,}9\text{ V}/125^\circ\text{C}$) & Min $0{,}859$ $\cdot$ Max $0{,}978$ $\cdot$ \textbf{Skew $0{,}119\text{ ns}$} & Connectivity (\texttt{all/reg/PG}) & $0$ opens $\cdot$ $0$ shorts $\cdot$ $0$ warnings (\textcolor{passgreen}{\textbf{PASS}}) \\
+Fast Hold ($1{,}1\text{ V}/0^\circ\text{C}$) & Min $0{,}097$ $\cdot$ Max $0{,}144$ $\cdot$ \textbf{Skew $0{,}046\text{ ns}$} & Process Antenna (PAE) & \texttt{No Violations Found} ($0$ lỗi, \textcolor{passgreen}{\textbf{PASS}}) \\
+\hline
+\end{tabularx}
+\end{table}
+
 \begin{figure}[H]
 \centering
-\subfloat[Phân vùng module (\texttt{I-SRAM}, \texttt{D-SRAM}, \texttt{u\_dma} đỏ, \texttt{CPU0/1}, \texttt{Mini-NPU})]{\includegraphics[width=0.48\linewidth]{fp6_modules_pure.png}}\hfill
-\subfloat[Mạng Clock Tree (Cyan) nuôi 161 ô \texttt{ICG} (\texttt{TLATNTSCA*}, Vàng)]{\includegraphics[width=0.48\linewidth]{fp6_icg_clock_pure.png}}
+\subfloat[Phân vùng module theo \texttt{soc\_top\_final.def}: $2\times$ SRAM (Hồng/Xám), \texttt{u\_cpu0} (Cyan), \texttt{u\_cpu1} (Vàng), \texttt{Mini-NPU} (Xanh lá), \texttt{u\_dma} (Đỏ), \texttt{u\_bus} (Tím), \texttt{u\_sysctrl} (Cam)]{\includegraphics[width=0.48\linewidth]{fp6_modules_pure.png}}\hfill
+\subfloat[Mạng Clock Tree (Cyan, $196$ buffers) nuôi $161$ ô \texttt{ICG} (\texttt{TLATNTSCAX*}, Vàng) khóa $94{,}26\%$ FFs]{\includegraphics[width=0.48\linewidth]{fp6_icg_clock_pure.png}}
 \vspace{4pt}
 \subfloat[CCOpt Clock Tree Debugger (\texttt{ctd\_win}, Skew $0{,}119\text{ ns}$) và Die \texttt{FP6}]{\includegraphics[width=0.56\linewidth]{fp6_ctd_split.png}}\hfill
-\subfloat[Layout Signoff hoàn chỉnh (\texttt{0 DRC/Ant/Conn}, \texttt{WNS $+0{,}034\text{ ns}$})]{\includegraphics[width=0.42\linewidth]{fp6_routing_hero.png}}
-\caption{Ảnh chụp trực tiếp từ Cadence Innovus 21.19 GUI cho bản tối ưu Signoff \texttt{FP6\_icg\_u65} (Die $135.382{,}4\ \mu\text{m}^2$, $100\text{ MHz}$).}
+\subfloat[Layout Signoff hoàn chỉnh (\texttt{0 DRC/Ant/Conn}, \texttt{WNS $+0{,}034\text{ ns}$}, dây gọn ở \texttt{M1--M6})]{\includegraphics[width=0.42\linewidth]{fp6_routing_hero.png}}
+\caption{Ảnh chụp trực tiếp từ Cadence Innovus 21.19 GUI cho bản tối ưu Signoff \texttt{FP6\_icg\_u65} (Die $135.382{,}4\ \mu\text{m}^2$, $100\text{ MHz}$). \textbf{Chú thích màu khối (a):} Hồng/Xám ($2\times$ SRAM Macro), Cyan (\texttt{u\_cpu0}: $1.611$ cells), Vàng (\texttt{u\_cpu1}: $1.638$), Xanh lá (\texttt{u\_accel} Mini-NPU: $3.293$), Đỏ (\texttt{u\_dma}: $291$), Tím (\texttt{u\_bus}: $110$), Cam (\texttt{u\_sysctrl}: $269$), Xanh đậm (ngoại vi \& stdcells). \textbf{Chú thích lớp kim loại (d):} \texttt{M1} Xanh dương, \texttt{M2} Đỏ, \texttt{M3} Xanh lá, \texttt{M4} Vàng, \texttt{M5} Nâu, \texttt{M6} Cam, \texttt{M7} Tím, \texttt{M8} Cyan.}
 \label{fig:innovus_fp6_gui}
 \end{figure}

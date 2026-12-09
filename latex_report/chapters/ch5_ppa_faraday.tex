@@ -1,7 +1,7 @@
 % ==============================================================================
 % CHƯƠNG 5: KHẢO SÁT ĐÁNH ĐỔI PPA CHUẨN FARADAY & SIGN-OFF ĐỘC LẬP TEMPUS
 % ==============================================================================
-\chapter{KHẢO SÁT ĐÁNH ĐỔI PPA CHUẨN FARADAY VÀ SIGN-OFF TEMPUS}
+\chapter{KHẢO SÁT ĐÁNH ĐỔI PPA CHUẨN FARADAY, SIGN-OFF TEMPUS VÀ VOLTUS IR-DROP}
 
 \section{Thiết kế Thực nghiệm 7 Điểm Area--Power ở Cố định 100 MHz}
 Áp dụng phương pháp luận tối ưu hóa PPA thực chiến từ hội thảo kỹ thuật Faraday Technology, thay vì chỉ dừng ở một cấu hình đặt linh kiện duy nhất, nhóm tiến hành \textbf{giữ cố định tần số mục tiêu $100\text{ MHz}$ ($T = 10{,}0\text{ ns}$)} và quét liên tục \textbf{6 mức mật độ Floorplan không ICG} (\texttt{Target Util} = $0{,}50;\ 0{,}55;\ 0{,}60;\ 0{,}70;\ 0{,}78;\ 0{,}85$) nhằm khảo sát hành vi diện tích--dây nối--timing--công suất khi thu hẹp dần kích thước Die, kết hợp \textbf{kịch bản thứ 7 áp dụng ICG Clock Gating ở \texttt{Target Util} $= 0{,}65$} (\texttt{FP6}, kèm Post-Route ECO). Toàn bộ 7 kịch bản đều chạy trọn vẹn luồng Innovus 2-Corner OCV+CPPR và trích xuất trực tiếp từ các tập tin báo cáo gốc (\texttt{design\_summary.rpt}, \texttt{signoff\_setup/hold}, \texttt{power.rpt}, \texttt{drc\_fixed.rpt}).
@@ -136,9 +136,9 @@ Hình~\ref{fig:faraday_area_power} và Hình~\ref{fig:faraday_wall} trực quan 
 
 \begin{figure}[H]
 \centering
-\subfloat[\texttt{FP4\_u78} (Density $90{,}88\%$): dây đi vòng leo dày lên \texttt{M7/M8} ($737{,}2\text{ mm}$, WNS $-9{,}708\text{ ns}$)]{\includegraphics[width=0.48\linewidth]{fp4_density_wall.png}}\hfill
-\subfloat[\texttt{FP6\_icg\_u65} (Density $73{,}40\%$): định tuyến gọn ($461{,}3\text{ mm}$, WNS $+0{,}034\text{ ns}$, $0\text{ DRC}$)]{\includegraphics[width=0.48\linewidth]{fp6_routing_hero.png}}
-\caption{Đối chiếu trực quan trên Innovus GUI giữa vùng bão hòa \textit{Density Wall} (\texttt{FP4\_u78}) và điểm tối ưu toàn cục (\texttt{FP6\_icg\_u65}).}
+\subfloat[\texttt{FP4\_u78} (Density $90{,}88\%$): dây đi vòng leo dày lên \texttt{M6 Cam / M7 Tím / M8 Cyan} ($737{,}2\text{ mm}$, WNS $-9{,}708\text{ ns}$)]{\includegraphics[width=0.48\linewidth]{fp4_density_wall.png}}\hfill
+\subfloat[\texttt{FP6\_icg\_u65} (Density $73{,}40\%$): định tuyến gọn tầng thấp/trung \texttt{M1--M6} ($461{,}3\text{ mm}$, WNS $+0{,}034\text{ ns}$, $0\text{ DRC}$)]{\includegraphics[width=0.48\linewidth]{fp6_routing_hero.png}}
+\caption{Đối chiếu trực quan mật độ dây trên Innovus GUI giữa vùng bão hòa \textit{Density Wall} (\texttt{FP4\_u78}) và điểm tối ưu toàn cục (\texttt{FP6\_icg\_u65}). Mã màu lớp kim loại Innovus: \texttt{M1} Xanh dương, \texttt{M2} Đỏ, \texttt{M3} Xanh lá, \texttt{M4} Vàng, \texttt{M5} Nâu, \texttt{M6} Cam (tầng cao), \texttt{M7} Tím và \texttt{M8} Cyan (biểu hiện tắc nghẽn dây đi vòng ở \texttt{FP4}).}
 \label{fig:density_wall_gui_cmp}
 \end{figure}
 
@@ -178,10 +178,52 @@ FP6 ICG (65\%) & Intra-Corner OCV ($\pm 5\%$, SI-Aware) & $-0{,}606 / -4{,}160\t
   \item \textbf{Chênh lệch Power ($1{,}6679\text{ mW}$ Innovus vs $0{,}8996\text{ mW}$ Tempus):} Báo cáo \texttt{power.rpt} của Innovus cưỡng bức \texttt{Sequential Element Activity = 0.20} trên mọi ngõ ra \texttt{Q} của flip-flop (không hạ hoạt độ tổ hợp hạ lưu dù $94{,}26\%$ flop có ICG $\Rightarrow$ \texttt{Combinational} $= 0{,}7590\text{ mW}$). Ngược lại, engine Voltus trong Tempus chạy \textbf{Activity Propagation} (\texttt{Sequential Element Activity: N.A.}) xuyên qua 161 cell ICG, hạ \texttt{Combinational} xuống $0{,}2090\text{ mW}$ (giảm $3{,}63\times$) trong khi \texttt{Clock Power} khớp sát ($0{,}2686$ vs $0{,}2465\text{ mW}$). Do đó con số \textbf{$1{,}6679\text{ mW}$} dùng trong bảng PPA là giá trị \textbf{bảo thủ an toàn (worst-case vectorless)}.
 \end{enumerate}
 
+\section{Phân tích Sụt áp Static IR-Drop và RLRP trên Cadence Voltus 23.14}
+Ở bộ kit học thuật GPDK 45nm, gói phân phối mặc định không đi kèm sẵn thư viện dòng điện Power-Grid View (\texttt{.cl}). Để hoàn thiện trọn vẹn mắt xích kiểm định lưới nguồn PDN (\textit{Power Integrity Sign-off}) cho bản tối ưu \texttt{FP6\_icg\_u65}, nhóm đã xây dựng kịch bản \textbf{\texttt{scripts/run\_voltus\_standalone.tcl}} vận hành trực tiếp trên \textbf{Cadence Voltus 23.14} theo quy trình 3 bước khép kín:
+\begin{enumerate}[leftmargin=1.2cm, itemsep=2pt]
+  \item \textbf{Tự sinh thư viện PGV \texttt{techonly.cl}:} Sử dụng lệnh \texttt{set\_pg\_library\_mode -celltype techonly} đọc trực tiếp tệp công nghệ ký sinh \texttt{gpdk045\_v\_6\_0/qrc/typical/qrcTechFile} và tệp hình học LEF của stdcell + SRAM macro, tạo thành công \textbf{169 Power-Grid Views} không lỗi.
+  \item \textbf{Mô hình hóa nguồn cấp áp tại 4 góc vòng nguồn Metal11:} Trích xuất tọa độ thực từ \texttt{soc\_top\_final.def}, đặt 4 điểm cấp áp lý tưởng trên \texttt{Metal11} tại đúng tâm 4 góc vòng nguồn \texttt{VDD} ($0{,}900\text{ V}$) và \texttt{VSS} ($0{,}000\text{ V}$), áp đặt ngưỡng kiểm định công nghiệp $5\%\ \text{VDD} = 45\text{ mV}$ ở góc Slow ($0{,}9\text{ V}, 125^\circ\text{C}$, hoạt độ $\alpha = 0{,}20$).
+  \item \textbf{Giải lưới điện trở PDN độ chính xác cao (\texttt{-accuracy hd}):} Voltus dựng mô hình mạng gồm \textbf{86.129 điện trở trên lưới VDD}, \textbf{83.035 điện trở trên lưới VSS} và \textbf{22.077 điểm hút dòng (Current Taps)}, kết thúc với \textbf{0 Errors, 0 Warnings} và xuất bản đồ nhiệt trực tiếp lưu cố định tại \texttt{reports/pnr/area\_sweep/FP6\_icg\_u65/voltus/}.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Kết quả phân tích Static IR-Drop, Ground Bounce và RLRP trên Cadence Voltus 23.14 (\texttt{FP6\_icg\_u65}, $\text{VDD}=0{,}900\text{ V}$).}
+\label{tab:voltus_ir_drop}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}p{3.9cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\rowcolor{uitlight}
+\textbf{Hạng mục đo Voltus 23.14} & \textbf{Giá trị đo thực tế} & \textbf{Tiêu chuẩn \& Ý nghĩa vật lý} \\
+\hline
+Tổng công suất tĩnh (Voltus) & \textbf{$1{,}66785\text{ mW}$} & Internal $0{,}96373\text{ mW}$ ($57{,}78\%$) $\cdot$ Switching $0{,}69822\text{ mW}$ ($41{,}86\%$) $\cdot$ Leakage $0{,}00589\text{ mW}$ ($0{,}35\%$); khớp tuyệt đối Innovus $1{,}6679\text{ mW}$. \\
+Tổng dòng tĩnh tiêu thụ & \textbf{$1{,}853\text{ mA}$} & Phân bố trên $22.077$ current taps ($169$ PGV views; $86.129$ R\textsubscript{VDD}, $83.035$ R\textsubscript{VSS}). \\
+\rowcolor{passgreen!10}
+\textbf{VDD Static IR Drop (M1 max)} & \textbf{$0{,}176\text{ mV}$} ($0{,}020\%\ \text{VDD}$) & Nhỏ hơn $255\times$ so với ngưỡng $5\%$ ($45\text{ mV}$) -- \textcolor{passgreen}{\textbf{0 vi phạm}}. \\
+\rowcolor{passgreen!10}
+\textbf{VSS Ground Bounce (M1 max)} & \textbf{$0{,}199\text{ mV}$} (Avg $0{,}139\text{ mV}$) & Nhỏ hơn $226\times$ so với ngưỡng $45\text{ mV}$ -- \textcolor{passgreen}{\textbf{0 vi phạm}}. \\
+Effective Drop (\texttt{VDD+VSS}) & Avg $0{,}288\text{ mV}$ $\cdot$ \textbf{Max $0{,}384\text{ mV}$} & Min $61{,}771\ \mu\text{V}$; đỉnh chỉ $0{,}043\%\ \text{VDD}$ tại vùng tâm \texttt{u\_cpu1}/\texttt{u\_bus}. \\
+Trở kháng \textbf{RLRP (VDD)} & Min $1{,}362$ $\cdot$ Avg $6{,}168$ $\cdot$ \textbf{Max $11{,}105\ \Omega$} & Mạng Rings M8/M9 + Stripes M9/M10 phân bố đồng đều toàn lõi. \\
+Trở kháng \textbf{RLRP (VSS)} & Min $1{,}561$ $\cdot$ Avg $6{,}360$ $\cdot$ \textbf{Max $11{,}318\ \Omega$} & Đối xứng sát với lưới VDD, không tồn tại điểm nghẽn cục bộ. \\
+Toàn vẹn lưới (Grid Integrity) & \textbf{0 Errors, 0 Warnings} & $0$ Missing PGV, $0$ Disconnected Instances, $0$ Floating Pins, $0$ Dropped Sources, $0$ EM/IR Violations. \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\subfloat[Bản đồ sụt áp \texttt{VDD Static IR Drop} (Max $0{,}176\text{ mV}$, $0{,}020\%\ \text{VDD}$, $0$ lỗi)]{\includegraphics[width=0.32\linewidth]{voltus_fp6_vdd_ir.png}}\hfill
+\subfloat[Bản đồ nhiễu đất \texttt{VSS Ground Bounce} (Max $0{,}199\text{ mV}$, Avg $0{,}139\text{ mV}$, $0$ lỗi)]{\includegraphics[width=0.32\linewidth]{voltus_fp6_vss_bounce.png}}\hfill
+\subfloat[Bản đồ trở kháng lưới nguồn \texttt{VDD RLRP} (Min $1{,}36\ \Omega$, Avg $6{,}17\ \Omega$, Max $11{,}11\ \Omega$)]{\includegraphics[width=0.32\linewidth]{voltus_fp6_vdd_rlrp.png}}
+\caption{Bản đồ phân bố nhiệt sụt áp tĩnh IR-Drop, Ground Bounce và trở kháng đường nguồn RLRP xuất trực tiếp từ Cadence Voltus 23.14 (\texttt{techonly.cl}, \texttt{-accuracy hd}) trên bản tối ưu \texttt{FP6\_icg\_u65}.}
+\label{fig:voltus_ir_maps}
+\end{figure}
+
 \section{Minh bạch DRV và Giới hạn Khách quan của Bộ kit GPDK 45nm}
 Để bảo đảm tính trung thực kỹ thuật tuyệt đối theo tiêu chuẩn báo cáo vi mạch, nhóm công khai rõ các điểm giới hạn của bộ thư viện học thuật GPDK 45nm và các ràng buộc DRV còn lại:
 \begin{itemize}[leftmargin=1.2cm, itemsep=2.5pt]
   \item \textbf{Minh bạch DRV trên bản \texttt{FP6\_icg\_u65} Post-ECO (\texttt{constraint\_violators.rpt}):} Toàn bộ \texttt{Setup}, \texttt{Hold}, \texttt{DRC}, \texttt{Antenna}, \texttt{Connectivity}, \texttt{max\_cap} và \texttt{clock\_max\_transition} đều đạt \textbf{$0$ vi phạm} ở $100\text{ MHz}$ (gấp đôi yêu cầu $50\text{ MHz}$). Riêng ràng buộc \texttt{max\_transition} khắt khe $280\text{ ps}$ ($2{,}8\%$ chu kỳ) ở góc Slow $0{,}9\text{ V}/125^\circ\text{C}$ đã giảm \textbf{$68\%$} so với \texttt{Base55} ($132$ net / xấu nhất $1{,}853\text{ ns}$), còn lại $42$ net datapath (xấu nhất $0{,}781\text{ ns}$ tại \texttt{g222111/Y}); $165$ net vượt ngưỡng mềm \texttt{set\_max\_fanout 32} (vì thư viện \texttt{.lib} của GPDK45 có \texttt{\# Cells with max\_fanout: 0} và tất cả đều thỏa \texttt{max\_cap = 0}).
   \item \textbf{Giới hạn SDF Back-Annotated GLS (\texttt{109.790} cảnh báo \texttt{*W,SDFNSB}):} Khi thử nghiệm \texttt{GLS\_SDF=1} trên \texttt{tb\_soc\_full}, Xcelium ghi nhận $109.790$ cảnh báo \texttt{*W,SDFNSB} do thư viện Verilog \texttt{slow\_vdd1v0\_basiccells.v} của GPDK45 \textbf{không định nghĩa khối \texttt{specify}} cho các cổng tổ hợp và buffer cây xung nhịp (\texttt{BUFX*}, \texttt{CLKBUFX*}, \texttt{INVX*}) trong khi \texttt{DFF*} vẫn bật \texttt{\$setup/\$hold}. Vì vậy, quy trình xác minh chuẩn trên GPDK45 kết hợp \textbf{Zero-Delay GLS (3/3 PASS) + Formal Conformal LEC (3/3 100\%) + 2-Corner STA (Innovus \& Tempus)}.
-  \item \textbf{Giới hạn tệp vật lý PDK:} Kit GPDK45 học thuật chỉ cung cấp LEF/LIB (không có GDS stdcell/macro gốc và không có thư viện dòng \texttt{.cl}), do đó tệp \texttt{soc\_top.gds} dùng để kiểm chứng bố cục/flow học thuật và phân tích IR-Drop tĩnh trên Voltus ở trạng thái \textbf{N/A}.
+  \item \textbf{Giới hạn tệp vật lý PDK và phạm vi \texttt{techonly.cl}:} Kit GPDK45 học thuật chỉ cung cấp LEF/LIB và QRC techfile (không kèm GDS stdcell/SRAM gốc và mô hình SPICE nội cell thương mại). Do đó, tệp \texttt{soc\_top.gds} ($30{,}6\text{ MB}$, chuẩn GDSII v3) phục vụ kiểm chứng bố cục/flow học thuật, còn phân tích Static IR-Drop/RLRP trên Voltus sử dụng \texttt{techonly.cl} (mô hình hóa chính xác hình học lưới PDN và tọa độ pin từ LEF + QRC techfile; để chạy Dynamic IR-Drop/EM thương mại cần bổ sung thư viện \texttt{.cl} trích xuất từ mạch SPICE của xưởng đúc).
 \end{itemize}

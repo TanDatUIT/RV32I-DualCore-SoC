@@ -16,12 +16,12 @@ Trước khi đưa thiết kế vào tổng hợp và bố cục vật lý, toà
     \end{enumerate}
 \end{itemize}
 
-\section{Kiểm chứng UVM-1.1d kết hợp SVA trên QuestaSim 2021.2\_1}
-Hệ thống kiểm chứng white-box/black-box được triển khai bằng thư viện \textbf{UVM-1.1d} tích hợp sẵn trên \textbf{QuestaSim 2021.2\_1} (\texttt{QUESTA\_UVM-1.2.3}) gồm bộ mô hình tham chiếu (Scoreboard cho CRC-32, Mini-NPU, SMP/SysCtrl, SPI, Bootloader), 8 nhóm Functional Covergroup ($339$ bin) và 11 khẳng định giao thức SVA (\texttt{uvm/sva/soc\_sva.sv}).
+\section{Kiểm chứng UVM-1.1d, SVA và Đóng kín Độ phủ trên QuestaSim 2021.2\_1}
+Hệ thống kiểm chứng white-box/black-box được triển khai bằng thư viện \textbf{UVM-1.1d} tích hợp sẵn trên \textbf{QuestaSim 2021.2\_1} (\texttt{QUESTA\_UVM-1.2.3}) gồm bộ mô hình tham chiếu (Scoreboard cho CRC-32, Mini-NPU, SMP/SysCtrl, SPI, Bootloader), 8 nhóm Functional Covergroup ($339$ bin), 4 chỉ thị phủ (\textit{Cover Directives}) và 11 khẳng định giao thức SVA (\texttt{uvm/sva/soc\_sva.sv}). Để khắc phục các khoảng trống phủ ở 5 lượt chạy cơ sở ($70{,}01\%$), nhóm phát triển bổ sung bài kiểm thử chuyên sâu \texttt{soc\_cov\_closure\_test} (seed $401$) khai thác toàn bộ đường rẽ nhánh RV32I/hazard, 4 chế độ SPI, các cấu hình hậu xử lý Mini-NPU, byte-enable SRAM RMW và kịch bản tấn công ghi trái phép sau \texttt{BOOT\_LOCK}, nâng tổng độ phủ gộp từ $70{,}01\%$ lên \textbf{$92{,}57\%$}.
 
 \begin{table}[H]
 \centering
-\caption{Kết quả hồi quy 5 lượt chạy UVM-1.1d trên QuestaSim 2021.2\_1 và độ phủ gộp.}
+\caption{Kết quả hồi quy 6 lượt chạy UVM-1.1d trên QuestaSim 2021.2\_1 và độ phủ đóng kín (Coverage Closure).}
 \label{tab:uvm_results}
 \small
 \renewcommand{\arraystretch}{1.2}
@@ -33,10 +33,12 @@ Hệ thống kiểm chứng white-box/black-box được triển khai bằng th�
 \texttt{soc\_full\_selfcheck\_test} & 101 & \textcolor{passgreen}{\textbf{PASS}} & $2.991$ chu kỳ (\texttt{MCYCLE=2753}, \texttt{TOTAL=942}); kiểm tra CRC32=1, NPU=20, SMP=136, SPI=4, BootViol=1, WDT=1; \textbf{0 mismatch}. \\
 \texttt{soc\_bootloader\_test} & 202 & \textcolor{passgreen}{\textbf{PASS}} & Bơm nhiễu trước sync + CRC sai 1-bit/nhiều-bit (\texttt{NAK}) + nạp hợp lệ (\texttt{EOT}, \texttt{0xCAFE}, \texttt{"OK!"}, \texttt{BOOT\_LOCK=1}); \textbf{0 mismatch}. \\
 \texttt{soc\_random\_stress\_test} & 301, 302, 303 & \textcolor{passgreen}{\textbf{PASS (3/3)}} & Nạp ngẫu nhiên kích thước ứng dụng $N \in [2..43]$, timeout đồng bộ (chu kỳ $61.306$), chạy full Dual-Core + GPIO ngẫu nhiên; \textbf{0 mismatch}. \\
+\rowcolor{passgreen!10}
+\texttt{soc\_cov\_closure\_test} & 401 & \textcolor{passgreen}{\textbf{PASS}} & Bổ sung đóng kín góc cạnh: 4 chế độ SPI (CPOL/CPHA), chuyển tiếp DMA/Bus, hazard RV32I, Mini-NPU \texttt{POST\_CFG} bão hòa/dịch phải và kích hoạt \texttt{BOOT\_LOCK} write-block; \textbf{0 mismatch}. \\
 \hline
-\multicolumn{4}{|p{0.96\linewidth}|}{\textbf{Tổng hợp 5 lượt regression:} \texttt{0 UVM\_WARNING}, \texttt{0 UVM\_ERROR}, \texttt{0 UVM\_FATAL}, \textbf{0 Scoreboard Mismatches} ($25$ CRC-32, $80$ Mini-NPU, $544$ SMP/SysCtrl, $16$ SPI, $24$ Bootloader). \textbf{SVA Assertions:} $0$ lỗi, $10/11$ hit ($90{,}90\%$; duy nhất \texttt{ast\_boot\_lock\_no\_isram\_we} vacuous hợp thức về phần cứng do \texttt{soc\_bus} đã khóa ngay \texttt{o\_isram\_we=0} khi \texttt{boot\_prot\_hit=1}).} \\
+\multicolumn{4}{|p{0.96\linewidth}|}{\textbf{Tổng hợp 6 lượt regression (\texttt{vm2: \textasciitilde/RV32I/uvm/sim/cov/cov\_summary.rpt}):} \textbf{6/6 PASS}, \texttt{0 UVM\_WARNING}, \texttt{0 UVM\_ERROR}, \texttt{0 UVM\_FATAL}, \textbf{0 Scoreboard Mismatches}. \textbf{SVA Assertions:} \textbf{11/11 hit ($100{,}00\%$)}, $0$ lỗi. \textbf{Cover Directives:} \textbf{4/4 ($100{,}00\%$)}.} \\
 \hline
-\multicolumn{4}{|p{0.96\linewidth}|}{\textbf{Độ phủ gộp (\texttt{cov\_summary.rpt}):} Tổng hợp (filtered) = \textbf{$70{,}01\%$} | \textbf{FSM States = $94{,}87\%$} ($37/39$) | \textbf{Expressions = $77{,}47\%$} | \textbf{Toggles = $75{,}30\%$} | \textbf{FSM Transitions = $70{,}96\%$} | \textbf{Statements = $67{,}35\%$} | \textbf{Covergroups = $70{,}71\%$} (\texttt{cg\_uart\_boot} $100{,}00\%$, \texttt{cg\_security\_wdt} $83{,}33\%$, \texttt{cg\_dualcore\_smp} $81{,}66\%$, \texttt{cg\_rv32i\_hazards} $79{,}38\%$, \texttt{cg\_npu\_post} $66{,}66\%$, \texttt{cg\_sram\_rmw} $60{,}41\%$, \texttt{cg\_spi\_master} $49{,}00\%$, \texttt{cg\_dma\_bus} $45{,}27\%$).} \\
+\multicolumn{4}{|p{0.96\linewidth}|}{\textbf{Độ phủ đóng kín (Coverage Closure):} Tổng hợp (filtered) tăng từ $70{,}01\% \to$ \textbf{$92{,}57\%$} | \textbf{FSM States = $100{,}00\%$ ($39/39$)} | \textbf{Covergroups = $98{,}29\%$ ($309/339$ bin; $6/8$ CG đạt $100\%$)} | \textbf{Statements = $98{,}02\%$} | \textbf{Branches = $94{,}43\%$} | \textbf{Expressions = $88{,}27\%$} | \textbf{Conditions = $85{,}09\%$} | \textbf{Toggles = $84{,}18\%$} | \textbf{FSM Transitions = $77{,}41\%$}. Phần $30/339$ bin covergroup chưa chạm thuộc các tổ hợp loại trừ theo cấu trúc phần cứng (các cặp truy cập đồng thời bị arbiter loại trừ hoặc giá trị bất hợp lệ bị phần cứng chặn).} \\
 \hline
 \end{tabularx}
 \end{table}
