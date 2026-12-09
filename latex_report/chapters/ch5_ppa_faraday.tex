@@ -1,0 +1,187 @@
+% ==============================================================================
+% CHƯƠNG 5: KHẢO SÁT ĐÁNH ĐỔI PPA CHUẨN FARADAY & SIGN-OFF ĐỘC LẬP TEMPUS
+% ==============================================================================
+\chapter{KHẢO SÁT ĐÁNH ĐỔI PPA CHUẨN FARADAY VÀ SIGN-OFF TEMPUS}
+
+\section{Thiết kế Thực nghiệm 7 Điểm Area--Power ở Cố định 100 MHz}
+Áp dụng phương pháp luận tối ưu hóa PPA thực chiến từ hội thảo kỹ thuật Faraday Technology, thay vì chỉ dừng ở một cấu hình đặt linh kiện duy nhất, nhóm tiến hành \textbf{giữ cố định tần số mục tiêu $100\text{ MHz}$ ($T = 10{,}0\text{ ns}$)} và quét liên tục \textbf{6 mức mật độ Floorplan không ICG} (\texttt{Target Util} = $0{,}50;\ 0{,}55;\ 0{,}60;\ 0{,}70;\ 0{,}78;\ 0{,}85$) nhằm khảo sát hành vi diện tích--dây nối--timing--công suất khi thu hẹp dần kích thước Die, kết hợp \textbf{kịch bản thứ 7 áp dụng ICG Clock Gating ở \texttt{Target Util} $= 0{,}65$} (\texttt{FP6}, kèm Post-Route ECO). Toàn bộ 7 kịch bản đều chạy trọn vẹn luồng Innovus 2-Corner OCV+CPPR và trích xuất trực tiếp từ các tập tin báo cáo gốc (\texttt{design\_summary.rpt}, \texttt{signoff\_setup/hold}, \texttt{power.rpt}, \texttt{drc\_fixed.rpt}).
+
+\begin{table}[H]
+\centering
+\caption{Bảng đánh đổi PPA chuẩn Faraday gồm 7 kịch bản ở cố định $100\text{ MHz}$ (Innovus 21.19, GPDK 45nm, Post-Route 2-Corner OCV+CPPR).}
+\label{tab:faraday_7pts}
+\renewcommand{\arraystretch}{1.24}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|l|c|r|c|r|c|c|c|r|c|l|}
+\hline
+\rowcolor{uitlight}
+\textbf{Kịch bản} & \textbf{Util} & \textbf{Die ($\mu\text{m}^2$)} & \textbf{Dens. (\%)} & \textbf{Wire ($\mu\text{m}$)} & \textbf{Setup WNS/TNS} & \textbf{Hold WNS} & \textbf{Skew} & \textbf{Power (mW)} & \textbf{DRC} & \textbf{Đánh giá thực tế} \\
+\hline
+FP1 (Base) & 0,50 & 189.214,3 & 56,19 & 535.005 & $-0{,}982 / -1{,}897$ & $+0{,}174$ & 0,109 & 3,2260 & 2/0/0 & PARTIAL ($\sim 91{,}1\text{ MHz}$) \\
+Base55 (Ref) & 0,55 & 173.208,0 & 62,25 & 552.093 & $-0{,}441 / -1{,}210$ & $+0{,}186$ & 0,120 & 3,2675 & 0/0/0 & PARTIAL ($\sim 95{,}8\text{ MHz}$) \\
+FP2 (Base) & 0,60 & 159.752,0 & 67,77 & 549.480 & $-0{,}016 / -0{,}016$ & $+0{,}155$ & 0,103 & 3,2339 & 0/0/0 & \textbf{Sweet Spot} ($\sim 99{,}8\text{ MHz}$) \\
+FP3 (Base) & 0,70 & 138.614,7 & 78,77 & 537.808 & $-0{,}044 / -0{,}081$ & $+0{,}145$ & 0,108 & 3,2168 & 0/0/0 & \textbf{Sweet Spot} ($-20\%$ Die) \\
+\rowcolor{failred!8}
+FP4 (Base) & 0,78 & 125.530,8 & \textbf{90,88} & \textbf{737.155} & $\mathbf{-9{,}708 / -542{,}1}$ & $\mathbf{-0{,}610}$ & \textbf{0,800} & \textbf{3,5769} & 1/0/0 & \textcolor{failred}{\textbf{FAIL (Density Wall)}} \\
+\rowcolor{failred!8}
+FP5 (Base) & 0,85 & 116.051,4 & \textbf{91,56} & 710.623 & $\mathbf{-24{,}71 / -8278}$ & $\mathbf{-0{,}091}$ & \textbf{1,188} & \textbf{3,5406} & 0/0/0 & \textcolor{failred}{\textbf{FAIL (Collapse)}} \\
+\rowcolor{passgreen!12}
+\textbf{FP6 (ICG*)} & \textbf{0,65} & \textbf{135.382,4} & \textbf{73,40} & \textbf{461.309} & $\mathbf{+0{,}034 / 0{,}000}$ & $\mathbf{+0{,}142}$ & \textbf{0,119} & \textbf{1,6679} & \textbf{0/0/0} & \textcolor{passgreen}{\textbf{MET 100 MHz}} (0 MaxCap, 42 tran) \\
+\hline
+\end{tabular}%
+}
+\vspace{2pt}
+\par\raggedright\scriptsize\textit{Ghi chú:} Đơn vị Timing và Skew tính bằng $\text{ns}$; cột DRC ghi theo bộ ba \texttt{DRC / Antenna / Connectivity}. Cột \texttt{Cong. H/V} (Global GCell Overflow) bằng $0{,}00\%$ ở cả 7 điểm nhờ bộ kit GPDK45 có 11 lớp kim loại, song tổng chiều dài dây tầng cao \texttt{Metal6..Metal11} phình gấp $8\times$ (từ $27{,}6\text{ mm}$ ở FP1 lên $221{,}7\text{ mm}$ ở FP5). (*) FP6 là bản Post-ECO (\texttt{eco\_fp6\_golden.tcl}).
+\end{table}
+
+\section{Phân tích Vật lý Ba Vùng Đánh đổi PPA}
+
+Hình~\ref{fig:faraday_area_power} và Hình~\ref{fig:faraday_wall} trực quan hóa trực tiếp số liệu đo từ Bảng~\ref{tab:faraday_7pts}, thể hiện rõ ba quy luật vật lý kinh điển trong thiết kế ASIC hiện đại:
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.92\linewidth,
+  height=6.8cm,
+  xlabel={\textbf{Diện tích Die ($\times 10^3\ \mu\text{m}^2$) -- Thu nhỏ dần từ phải sang trái}},
+  ylabel={\textbf{Tổng công suất Post-Route (mW)}},
+  x dir=reverse,
+  xmin=110, xmax=196,
+  ymin=1.3, ymax=3.85,
+  grid=both,
+  grid style={dashed, gray!35},
+  legend style={at={(0.5,1.03)}, anchor=south, font=\footnotesize, fill=white, legend columns=1},
+  tick label style={font=\small}
+]
+  % Shaded Sweet Spot & Density Wall regions
+  \addplot[draw=none, fill=passgreen!10, forget plot] coordinates {(163,1.3) (136,1.3) (136,3.85) (163,3.85)} \closedcycle;
+  \addplot[draw=none, fill=failred!8, forget plot] coordinates {(128,1.3) (110,1.3) (110,3.85) (128,3.85)} \closedcycle;
+
+  % Baseline curve (6 points)
+  \addplot[color=black!85, very thick, mark=*, mark size=2.8pt] coordinates {
+    (189.214, 3.2260)
+    (173.208, 3.2675)
+    (159.752, 3.2339)
+    (138.615, 3.2168)
+    (125.531, 3.5769)
+    (116.051, 3.5406)
+  };
+  \addlegendentry{{Baseline (không ICG, Util 50\%--85\%)}}
+
+  % FP6 ICG star point
+  \addplot[only marks, color=passgreen!85!black, mark=star, mark size=5.5pt, very thick] coordinates {
+    (135.382, 1.6679)
+  };
+  \addlegendentry{{FP6 ICG 65\% Post-ECO (1,6679 mW, +0,034 ns, 0 DRC)}}
+
+  % Point labels
+  \node[font=\scriptsize, above] at (axis cs:189.2,3.26) {FP1 (50\%)};
+  \node[font=\scriptsize, above] at (axis cs:173.2,3.30) {Base55};
+  \node[font=\scriptsize, below] at (axis cs:159.8,3.20) {FP2 (60\%)};
+  \node[font=\scriptsize, below] at (axis cs:138.6,3.18) {FP3 (70\%)};
+  \node[font=\scriptsize\bfseries, text=failred, above] at (axis cs:125.5,3.60) {FP4 (78\%)};
+  \node[font=\scriptsize\bfseries, text=failred, below] at (axis cs:116.1,3.50) {FP5 (85\%)};
+  \node[font=\scriptsize\bfseries, text=passgreen!80!black, left] at (axis cs:138.5,1.67) {FP6 ICG (-49,0\% Power, -21,8\% Die)};
+
+  \node[font=\footnotesize\bfseries, text=passgreen!70!black] at (axis cs:149.5,2.55) {Sweet Spot (60--70\%)};
+  \node[font=\footnotesize\bfseries, text=failred] at (axis cs:119.0,2.55) {Density Wall};
+  \node[font=\scriptsize, text=failred] at (axis cs:119.0,2.35) {($>90\%$ mật độ)};
+\end{axis}
+\end{tikzpicture}
+\caption{Đường cong đánh đổi Area--Power chuẩn Faraday ở cố định $100\text{ MHz}$ (Innovus 21.19, GPDK 45nm).}
+\label{fig:faraday_area_power}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.92\linewidth,
+  height=5.8cm,
+  xlabel={\textbf{Target Utilization (\%)}},
+  ylabel={\textbf{Tổng chiều dài dây Wirelength (mm)}},
+  xmin=47, xmax=88,
+  ymin=420, ymax=790,
+  ymajorgrids=true,
+  grid style={dashed, gray!35},
+  legend pos=north west,
+  legend style={font=\footnotesize, fill=white},
+  tick label style={font=\small}
+]
+  \addplot[color=black!85, very thick, mark=square*, mark size=2.5pt] coordinates {
+    (50, 535.0)
+    (55, 552.1)
+    (60, 549.5)
+    (70, 537.8)
+    (78, 737.2)
+    (85, 710.6)
+  };
+  \addlegendentry{Baseline Wirelength (mm)}
+
+  \addplot[only marks, color=passgreen!85!black, mark=star, mark size=5.5pt, very thick] coordinates {
+    (65, 461.3)
+  };
+  \addlegendentry{{FP6 ICG 65\% (461,3 mm, ngắn nhất)}}
+
+  \draw[dashed, failred, thick] (axis cs:74,420) -- (axis cs:74,790);
+  \node[font=\scriptsize\bfseries, text=failred, right] at (axis cs:74.5,640) {Ngưỡng bão hòa};
+  \node[font=\scriptsize, text=failred, right] at (axis cs:74.5,610) {Wire $+37{,}1\%$, Skew $7\text{--}11\times$};
+  \node[font=\scriptsize, text=failred, right] at (axis cs:74.5,580) {Setup sập $-9{,}7 \to -24{,}7\text{ ns}$};
+\end{axis}
+\end{tikzpicture}
+\caption{Hiện tượng bùng nổ chiều dài dây khi mật độ Floorplan vượt bức tường $78\text{--}85\%$ (Actual Density $>90\%$).}
+\label{fig:faraday_wall}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\subfloat[\texttt{FP4\_u78} (Density $90{,}88\%$): dây đi vòng leo dày lên \texttt{M7/M8} ($737{,}2\text{ mm}$, WNS $-9{,}708\text{ ns}$)]{\includegraphics[width=0.48\linewidth]{fp4_density_wall.png}}\hfill
+\subfloat[\texttt{FP6\_icg\_u65} (Density $73{,}40\%$): định tuyến gọn ($461{,}3\text{ mm}$, WNS $+0{,}034\text{ ns}$, $0\text{ DRC}$)]{\includegraphics[width=0.48\linewidth]{fp6_routing_hero.png}}
+\caption{Đối chiếu trực quan trên Innovus GUI giữa vùng bão hòa \textit{Density Wall} (\texttt{FP4\_u78}) và điểm tối ưu toàn cục (\texttt{FP6\_icg\_u65}).}
+\label{fig:density_wall_gui_cmp}
+\end{figure}
+
+\begin{enumerate}[leftmargin=1.2cm, itemsep=3pt]
+  \item \textbf{Vùng Sweet Spot không ICG (\texttt{FP2 60\%} -- \texttt{FP3 70\%}, mật độ thực $67{,}8\%\text{--}78{,}8\%$):} Khi thu nhỏ Die từ $189.214\ \mu\text{m}^2$ (\texttt{FP1 50\%}) xuống $138.615\ \mu\text{m}^2$ (\texttt{FP3 70\%}, giảm $26{,}7\%$ diện tích), quãng đường kết nối giữa \texttt{CPU0/CPU1}, \texttt{soc\_bus} và 2 SRAM macro rút ngắn giúp \textbf{Setup WNS cải thiện từ $-0{,}982\text{ ns}$ và $-0{,}441\text{ ns}$ (\texttt{Base55}) về sát $0$ tại $-0{,}016\text{ ns}$ (\texttt{FP2}, 1 path) và $-0{,}044\text{ ns}$ (\texttt{FP3}, 2 paths)}, Hold dương an toàn ($+0{,}155 / +0{,}145\text{ ns}$), sạch \textbf{$0$ DRC} và công suất đạt đáy vùng Baseline tại $3{,}2168\text{ mW}$.
+  \item \textbf{Bức tường mật độ -- Density Wall (\texttt{FP4 78\%} \& \texttt{FP5 85\%}, mật độ thực $90{,}9\%\text{--}91{,}6\%$):} Do 2 Hard Macro SRAM ($16.000\ \mu\text{m}^2$) cùng halo $8\ \mu\text{m}$ chiếm không gian cố định, việc ép \texttt{Target Util} $\ge 78\%$ đẩy mật độ logic vượt ngưỡng bão hòa $90\%$. Bộ định tuyến phải đẩy dây leo lên \texttt{Metal6..Metal10} đi vòng làm \textbf{Wirelength nổ $+37{,}1\%$} ($537{,}8 \to 737{,}2\text{ mm}$), \textbf{Switching Power tăng ngược $+29{,}9\%$} ($1{,}0097 \to 1{,}3113\text{ mW}$), \textbf{Clock Skew vỡ lên $0{,}800\text{--}1{,}188\text{ ns}$}, kéo sập cả Setup ($-9{,}708\text{ ns} \to -24{,}708\text{ ns}$, $\text{TNS}=-8.278\text{ ns}$) lẫn Hold ($-0{,}610\text{ ns}$).
+  \item \textbf{Điểm tối ưu toàn cục -- \texttt{FP6 (ICG 65\%, Post-ECO)}:} Nhờ giảm $9{,}53\%$ diện tích cell từ Genus và khóa xung $94{,}26\%$ flip-flop, tại \texttt{Target Util} $= 65\%$ (mật độ thực $73{,}40\%$), thiết kế đạt đồng thời \textbf{Die nhỏ gọn $135.382{,}4\ \mu\text{m}^2$ ($-21{,}8\%$ vs Base55)}, \textbf{Wirelength ngắn nhất $461{,}3\text{ mm}$ ($-16{,}4\%$)}, đóng sạch \textbf{Setup $+0{,}034\text{ ns}$ ($0$ path lỗi)}, \textbf{Hold $+0{,}142\text{ ns}$ ($0$ path lỗi)}, \textbf{$0$ DRC / $0$ Antenna / $0$ Connectivity / $0$ MaxCap} và cắt giảm gần một nửa tổng công suất xuống \textbf{$1{,}6679\text{ mW}$ ($-49{,}0\%$ so với \texttt{Base55} $3{,}2675\text{ mW}$)}.
+\end{enumerate}
+
+\section{Kiểm định STA Độc lập trên Cadence Tempus 23.14 (2-View MMMC)}
+Kịch bản \texttt{scripts/run\_tempus\_soc.tcl} được cấu hình chuẩn \textbf{2-View MMMC} bằng lệnh \texttt{read\_view\_definition scripts/soc.view}, nạp netlist sạch không filler \texttt{soc\_top\_pnr\_lec.v} ($0$ cảnh báo cell vật lý \texttt{FILL*}) và đọc SPEF có đầy đủ tụ xuyên nhiễu SI ($123.248$ coupling caps cho FP6 và $144.028$ cho Base55) trên cả hai góc \texttt{rc\_worst} và \texttt{rc\_best}.
+
+\begin{table}[H]
+\centering
+\caption{Đối chiếu kết quả STA và Công suất độc lập trên Cadence Tempus 23.14 (2-View MMMC + SI-Aware).}
+\label{tab:tempus_mmmc}
+\renewcommand{\arraystretch}{1.22}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|l|l|c|c|c|}
+\hline
+\rowcolor{uitlight}
+\textbf{Thiết kế} & \textbf{Chế độ Tempus 2-View MMMC} & \textbf{Setup WNS / TNS} & \textbf{Hold WNS / THS} & \textbf{Power (\texttt{view\_setup})} \\
+\hline
+Base55 (55\%) & Nominal ($1{,}00 / 1{,}00$, SI-Aware) & $-1{,}279 / -2{,}877\text{ ns}$ (9) & $-0{,}007 / -0{,}026\text{ ns}$ (8) & $3{,}5604\text{ mW}$ \\
+Base55 (55\%) & Intra-Corner OCV ($\pm 5\%$, SI-Aware) & $-1{,}875 / -11{,}237\text{ ns}$ (24) & $-0{,}031 / -1{,}244\text{ ns}$ (120) & $3{,}5604\text{ mW}$ \\
+\rowcolor{passgreen!10}
+\textbf{FP6 ICG (65\%)} & \textbf{Nominal ($1{,}00 / 1{,}00$, SI-Aware)} & $\mathbf{-0{,}071 / -0{,}156\text{ ns}}$ (4) & $\mathbf{-0{,}016 / -0{,}125\text{ ns}}$ (38) & $\mathbf{0{,}8996\text{ mW}}$ ($-74{,}7\%$) \\
+FP6 ICG (65\%) & Intra-Corner OCV ($\pm 5\%$, SI-Aware) & $-0{,}606 / -4{,}160\text{ ns}$ (13) & $-0{,}043 / -3{,}124\text{ ns}$ (315) & $0{,}8996\text{ mW}$ ($-74{,}7\%$) \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Giải trình chênh lệch giữa Innovus Sign-off và Tempus 23.14 trên \texttt{FP6\_icg\_u65}}
+\begin{enumerate}[leftmargin=1.0cm, itemsep=2.5pt]
+  \item \textbf{Chênh lệch Timing ($+0{,}034 \to -0{,}071\text{ ns}$ Setup; $+0{,}142 \to -0{,}016\text{ ns}$ Hold):} Đối chiếu từng cổng trên đường tới hạn Path~1 (\texttt{u\_cpu0\_reg\_memwb\_wbsel\_reg[0]/Q $\to$ u\_cpu0\_reg\_pc\_reg[31]/D}) cho thấy tổng trễ datapath của Tempus ($9{,}785\text{ ns}$) thực tế còn \emph{nhanh hơn} Innovus ($9{,}801\text{ ns}$) đúng $16\text{ ps}$. Độ lệch đến từ việc \textbf{CCOpt \texttt{update\_io\_latency}} trong Innovus đã bù \texttt{Source Insertion Delay} bất đối xứng theo mục tiêu $0{,}800\text{ ns}$ ($0{,}371\text{ ns}$ Launch vs $0{,}500\text{ ns}$ Capture ở Setup $\Rightarrow +129\text{ ps}$; $0{,}676\text{ ns}$ Launch vs $0{,}500\text{ ns}$ Capture ở Hold $\Rightarrow +176\text{ ps}$), trong khi Tempus nạp trực tiếp \texttt{soc\_syn\_icg.sdc} pre-CTS đối xứng $0{,}500\text{ ns}$ ở cả hai nhánh (đạt $F_{\max} \approx 99{,}3\text{ MHz}$ độc lập). Với Base55, chuyển sang 2-View MMMC đã loại bỏ hoàn toàn $\sim 300\text{ ps}$ lỗi Hold giả vốn xuất hiện nếu nạp trộn lẫn \texttt{-max slow} và \texttt{-min fast} vào chung một view.
+  \item \textbf{Chênh lệch Power ($1{,}6679\text{ mW}$ Innovus vs $0{,}8996\text{ mW}$ Tempus):} Báo cáo \texttt{power.rpt} của Innovus cưỡng bức \texttt{Sequential Element Activity = 0.20} trên mọi ngõ ra \texttt{Q} của flip-flop (không hạ hoạt độ tổ hợp hạ lưu dù $94{,}26\%$ flop có ICG $\Rightarrow$ \texttt{Combinational} $= 0{,}7590\text{ mW}$). Ngược lại, engine Voltus trong Tempus chạy \textbf{Activity Propagation} (\texttt{Sequential Element Activity: N.A.}) xuyên qua 161 cell ICG, hạ \texttt{Combinational} xuống $0{,}2090\text{ mW}$ (giảm $3{,}63\times$) trong khi \texttt{Clock Power} khớp sát ($0{,}2686$ vs $0{,}2465\text{ mW}$). Do đó con số \textbf{$1{,}6679\text{ mW}$} dùng trong bảng PPA là giá trị \textbf{bảo thủ an toàn (worst-case vectorless)}.
+\end{enumerate}
+
+\section{Minh bạch DRV và Giới hạn Khách quan của Bộ kit GPDK 45nm}
+Để bảo đảm tính trung thực kỹ thuật tuyệt đối theo tiêu chuẩn báo cáo vi mạch, nhóm công khai rõ các điểm giới hạn của bộ thư viện học thuật GPDK 45nm và các ràng buộc DRV còn lại:
+\begin{itemize}[leftmargin=1.2cm, itemsep=2.5pt]
+  \item \textbf{Minh bạch DRV trên bản \texttt{FP6\_icg\_u65} Post-ECO (\texttt{constraint\_violators.rpt}):} Toàn bộ \texttt{Setup}, \texttt{Hold}, \texttt{DRC}, \texttt{Antenna}, \texttt{Connectivity}, \texttt{max\_cap} và \texttt{clock\_max\_transition} đều đạt \textbf{$0$ vi phạm} ở $100\text{ MHz}$ (gấp đôi yêu cầu $50\text{ MHz}$). Riêng ràng buộc \texttt{max\_transition} khắt khe $280\text{ ps}$ ($2{,}8\%$ chu kỳ) ở góc Slow $0{,}9\text{ V}/125^\circ\text{C}$ đã giảm \textbf{$68\%$} so với \texttt{Base55} ($132$ net / xấu nhất $1{,}853\text{ ns}$), còn lại $42$ net datapath (xấu nhất $0{,}781\text{ ns}$ tại \texttt{g222111/Y}); $165$ net vượt ngưỡng mềm \texttt{set\_max\_fanout 32} (vì thư viện \texttt{.lib} của GPDK45 có \texttt{\# Cells with max\_fanout: 0} và tất cả đều thỏa \texttt{max\_cap = 0}).
+  \item \textbf{Giới hạn SDF Back-Annotated GLS (\texttt{109.790} cảnh báo \texttt{*W,SDFNSB}):} Khi thử nghiệm \texttt{GLS\_SDF=1} trên \texttt{tb\_soc\_full}, Xcelium ghi nhận $109.790$ cảnh báo \texttt{*W,SDFNSB} do thư viện Verilog \texttt{slow\_vdd1v0\_basiccells.v} của GPDK45 \textbf{không định nghĩa khối \texttt{specify}} cho các cổng tổ hợp và buffer cây xung nhịp (\texttt{BUFX*}, \texttt{CLKBUFX*}, \texttt{INVX*}) trong khi \texttt{DFF*} vẫn bật \texttt{\$setup/\$hold}. Vì vậy, quy trình xác minh chuẩn trên GPDK45 kết hợp \textbf{Zero-Delay GLS (3/3 PASS) + Formal Conformal LEC (3/3 100\%) + 2-Corner STA (Innovus \& Tempus)}.
+  \item \textbf{Giới hạn tệp vật lý PDK:} Kit GPDK45 học thuật chỉ cung cấp LEF/LIB (không có GDS stdcell/macro gốc và không có thư viện dòng \texttt{.cl}), do đó tệp \texttt{soc\_top.gds} dùng để kiểm chứng bố cục/flow học thuật và phân tích IR-Drop tĩnh trên Voltus ở trạng thái \textbf{N/A}.
+\end{itemize}

@@ -1,0 +1,83 @@
+% ==============================================================================
+% CHƯƠNG 3: KIỂM CHỨNG CHỨC NĂNG ĐA TẦNG VÀ TƯƠNG ĐƯƠNG HÌNH THỨC
+% ==============================================================================
+\chapter{KIỂM CHỨNG CHỨC NĂNG ĐA TẦNG VÀ TƯƠNG ĐƯƠNG HÌNH THỨC}
+
+Trước khi đưa thiết kế vào tổng hợp và bố cục vật lý, toàn bộ RTL của \texttt{soc\_top} được đóng băng sau khi vượt qua đầy đủ 5 tầng kiểm chứng với log thực nghiệm lưu trữ độc lập trên đĩa.
+
+\section{Lint RTL và Mô phỏng mức RTL trên Cadence Xcelium 24.03}
+\begin{itemize}[leftmargin=1.2cm, itemsep=3pt]
+  \item \textbf{Verilator 5.029 Lint:} Chạy \texttt{./lint.sh} trên cả 18 module RTL và 2 testbench đạt \textbf{$0$ errors, $0$ warnings}.
+  \item \textbf{Phát hiện và sửa lỗi phần cứng thật qua Xcelium:} Trong lượt chạy đầu tiên của \texttt{tb\_soc\_bootloader}, khung truyền UART 8N1 gửi chuỗi liên tiếp \texttt{"OK!"} bị biến dạng ký tự thứ hai do trạng thái \texttt{LP\_TX\_DATA} trong \texttt{rtl/periph/soc\_uart.v} chuyển sớm sang \texttt{LP\_TX\_STOP} tại \texttt{reg\_tx\_bit == 4'd8}, làm mất $1$ bit-time của Stop bit. Sau khi sửa thành \texttt{reg\_tx\_bit == 4'd9}, khung truyền đạt chuẩn tuyệt đối 10 bit-time (1 Start + 8 Data + 1 Stop) và vượt qua đồng loạt Xcelium RTL, 5-run UVM và Post-PnR GLS.
+  \item \textbf{Kết quả Xcelium 24.03 RTL (PASS 2/2):}
+    \begin{enumerate}[itemsep=2pt]
+      \item \texttt{tb\_soc\_full} (\texttt{reports/sim/tb\_soc\_full\_rtl.log}): Đạt \textbf{PASS $100\%$} ($0$ lỗi) -- Stage~1 hoàn tất tại chu kỳ $2.809$, Watchdog kích hoạt tại chu kỳ $2.890$, Stage~2 xác minh reboot thành công tại chu kỳ $2.991$ ($30.205\text{ ns}$). Bộ đếm hiệu năng phần cứng ghi nhận \texttt{MCYCLE = 2753}, \texttt{MINSTRET0 = 696}, \texttt{MINSTRET1 = 246}, \texttt{TOTAL = 942}, tương đương \textbf{$\text{CPI}_{\text{Dual-Core}} = 2{,}92$} (\texttt{CPI x100 = 292}).
+      \item \texttt{tb\_soc\_bootloader} (\texttt{reports/sim/tb\_soc\_bootloader\_rtl.log}): Đạt \textbf{PASS $100\%$} sau $483.555\text{ ns}$ -- Phase~A gửi ảnh ứng dụng $26$ word kèm CRC-32 lỗi (\texttt{0xb6b94a21}) bị từ chối bằng \texttt{NAK (0x15)} và không thay đổi \texttt{GPIO}; Phase~B gửi CRC-32 hợp lệ (\texttt{0xb6b94a20}) nhận \texttt{EOT (0x04)}, kích hoạt \texttt{BOOT\_LOCK=1}, xuất \texttt{GPIO = 0xCAFE} và truyền \texttt{UART = "OK!"}.
+    \end{enumerate}
+\end{itemize}
+
+\section{Kiểm chứng UVM-1.1d kết hợp SVA trên QuestaSim 2021.2\_1}
+Hệ thống kiểm chứng white-box/black-box được triển khai bằng thư viện \textbf{UVM-1.1d} tích hợp sẵn trên \textbf{QuestaSim 2021.2\_1} (\texttt{QUESTA\_UVM-1.2.3}) gồm bộ mô hình tham chiếu (Scoreboard cho CRC-32, Mini-NPU, SMP/SysCtrl, SPI, Bootloader), 8 nhóm Functional Covergroup ($339$ bin) và 11 khẳng định giao thức SVA (\texttt{uvm/sva/soc\_sva.sv}).
+
+\begin{table}[H]
+\centering
+\caption{Kết quả hồi quy 5 lượt chạy UVM-1.1d trên QuestaSim 2021.2\_1 và độ phủ gộp.}
+\label{tab:uvm_results}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{|l|c|c|X|}
+\hline
+\rowcolor{uitlight}
+\textbf{Kịch bản kiểm thử (Test)} & \textbf{Seed} & \textbf{Trạng thái} & \textbf{Kết quả Scoreboard \& Số liệu thực đo} \\
+\hline
+\texttt{soc\_full\_selfcheck\_test} & 101 & \textcolor{passgreen}{\textbf{PASS}} & $2.991$ chu kỳ (\texttt{MCYCLE=2753}, \texttt{TOTAL=942}); kiểm tra CRC32=1, NPU=20, SMP=136, SPI=4, BootViol=1, WDT=1; \textbf{0 mismatch}. \\
+\texttt{soc\_bootloader\_test} & 202 & \textcolor{passgreen}{\textbf{PASS}} & Bơm nhiễu trước sync + CRC sai 1-bit/nhiều-bit (\texttt{NAK}) + nạp hợp lệ (\texttt{EOT}, \texttt{0xCAFE}, \texttt{"OK!"}, \texttt{BOOT\_LOCK=1}); \textbf{0 mismatch}. \\
+\texttt{soc\_random\_stress\_test} & 301, 302, 303 & \textcolor{passgreen}{\textbf{PASS (3/3)}} & Nạp ngẫu nhiên kích thước ứng dụng $N \in [2..43]$, timeout đồng bộ (chu kỳ $61.306$), chạy full Dual-Core + GPIO ngẫu nhiên; \textbf{0 mismatch}. \\
+\hline
+\multicolumn{4}{|p{0.96\linewidth}|}{\textbf{Tổng hợp 5 lượt regression:} \texttt{0 UVM\_WARNING}, \texttt{0 UVM\_ERROR}, \texttt{0 UVM\_FATAL}, \textbf{0 Scoreboard Mismatches} ($25$ CRC-32, $80$ Mini-NPU, $544$ SMP/SysCtrl, $16$ SPI, $24$ Bootloader). \textbf{SVA Assertions:} $0$ lỗi, $10/11$ hit ($90{,}90\%$; duy nhất \texttt{ast\_boot\_lock\_no\_isram\_we} vacuous hợp thức về phần cứng do \texttt{soc\_bus} đã khóa ngay \texttt{o\_isram\_we=0} khi \texttt{boot\_prot\_hit=1}).} \\
+\hline
+\multicolumn{4}{|p{0.96\linewidth}|}{\textbf{Độ phủ gộp (\texttt{cov\_summary.rpt}):} Tổng hợp (filtered) = \textbf{$70{,}01\%$} | \textbf{FSM States = $94{,}87\%$} ($37/39$) | \textbf{Expressions = $77{,}47\%$} | \textbf{Toggles = $75{,}30\%$} | \textbf{FSM Transitions = $70{,}96\%$} | \textbf{Statements = $67{,}35\%$} | \textbf{Covergroups = $70{,}71\%$} (\texttt{cg\_uart\_boot} $100{,}00\%$, \texttt{cg\_security\_wdt} $83{,}33\%$, \texttt{cg\_dualcore\_smp} $81{,}66\%$, \texttt{cg\_rv32i\_hazards} $79{,}38\%$, \texttt{cg\_npu\_post} $66{,}66\%$, \texttt{cg\_sram\_rmw} $60{,}41\%$, \texttt{cg\_spi\_master} $49{,}00\%$, \texttt{cg\_dma\_bus} $45{,}27\%$).} \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Kiểm tra Tương đương Hình thức (Cadence Conformal LEC 24.10)}
+Để chứng minh tuyệt đối rằng các phép tối ưu hóa của Genus (như truyền hằng số tuần tự, gộp thanh ghi trùng lặp, chèn 161 cell ICG) và quá trình đặt -- đi dây -- ECO của Innovus không làm sai lệch bất kỳ chức năng logic nào so với Golden RTL, nhóm chạy \textbf{Conformal LEC 24.10} trên cả 3 chặng quan trọng.
+
+Trong kịch bản \texttt{scripts/run\_lec.do}, lệnh \texttt{add notranslate module sram\_2k\_macro -both} được khai báo ngay trước khi nạp thư viện và thiết kế (chỉ định duy nhất 2 instance hard macro SRAM là blackbox hợp lệ, không dùng bất kỳ cutpoint che giấu nào), kết hợp các chỉ thị mô hình hóa chuẩn công nghiệp (\texttt{set undriven signal 0 -golden}, \texttt{set flatten model -seq\_constant -seq\_constant\_x\_to 0}, \texttt{-seq\_merge}, \texttt{-gated\_clock}, \texttt{analyze datapath}).
+
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm tra tương đương hình thức Conformal LEC 24.10 ở cả 3 chặng.}
+\label{tab:lec_results}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{|l|c|c|c|X|}
+\hline
+\rowcolor{uitlight}
+\textbf{Chặng kiểm tra LEC} & \textbf{Compare Points} & \textbf{Seq Merge} & \textbf{Non-Eq.} & \textbf{Giải phẫu Unmapped cuối cùng} \\
+\hline
+1. RTL $\to$ \texttt{soc\_syn.v} & \textbf{4.932 / 4.932} & 13 / 13 EQ & \textcolor{passgreen}{\textbf{0}} & Golden: 80 Unreachable DFF (6 hằng + 74 không tải), \textbf{0 Not-mapped}. \\
+2. RTL $\to$ Base55 Post-PnR & \textbf{4.932 / 4.932} & 13 / 13 EQ & \textcolor{passgreen}{\textbf{0}} & Golden: 80 Unreachable DFF, \textbf{0 Not-mapped}; toàn bộ 37 PO \& 2 BBOX EQ. \\
+3. RTL $\to$ FP6 ICG Post-ECO & \textbf{4.931 / 4.931} & 14 / 14 EQ & \textcolor{passgreen}{\textbf{0}} & Golden: 80 Unreachable DFF; Revised: \textbf{161 Unreachable DLAT} (khớp 1--1 với đúng 161 cell ICG sau khi \texttt{-gated\_clock} gập enable vào 4.611 DFF). \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Mô phỏng mức cổng sau định tuyến (Post-PnR GLS)}
+Nhóm kiểm chứng trực tiếp netlist không filler sau PnR (\texttt{soc\_top\_pnr\_lec.v}) cùng mô hình Verilog chuẩn \texttt{slow\_vdd1v0\_basiccells.v} trên Cadence Xcelium 24.03 ở chế độ zero-delay functional GLS (\texttt{-nospecify -notimingchecks}):
+\begin{itemize}[leftmargin=1.2cm, itemsep=2pt]
+  \item \textbf{\texttt{tb\_soc\_full} trên Base55 ($28.991$ module instances, $4.893$ UDPs):} \textbf{PASS $100\%$} tại $30.205\text{ ns}$, khớp tuyệt đối từng chu kỳ với RTL (Stage~1 @ $2.809$, WDT @ $2.890$, Stage~2 @ $2.991$, \texttt{MCYCLE=2753}, \texttt{CPI x100=292}).
+  \item \textbf{\texttt{tb\_soc\_bootloader} trên Base55 (baudrate thực \texttt{PR\_CLKS\_PER\_BIT = 868}):} Testbench được nâng cấp cơ chế song công \texttt{fork/join} chuẩn Verilog-2001 để bắt đồng thời TX Start bit của SoC (phát ra sau $0{,}3\ \mu\text{s}$ kể từ giữa Stop bit RX, sớm hơn $4{,}34\ \mu\text{s}$ trước khi host kết thúc Stop bit ở $115200\text{ bps}$). Kết quả đạt \textbf{PASS $100\%$} tại $24.032.675\text{ ns}$ (Phase~A \texttt{NAK 0x15}, Phase~B \texttt{EOT 0x04}, \texttt{GPIO=0xCAFE}, \texttt{UART="OK!"}).
+  \item \textbf{\texttt{tb\_soc\_full} trên bản tối ưu \texttt{FP6\_icg\_u65} Post-ECO ($27.283$ modules, $5.053$ UDPs = $4.892$ DFF + $161$ ICG latch):} \textbf{PASS $100\%$} tại $30.205\text{ ns}$, chứng minh 161 mạch khóa xung ICG hoạt động chính xác tuyệt đối, không gây mất nhịp trên toàn bộ firmware Dual-Core SMP + DMA + Mini-NPU + WDT.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\subfloat[Toàn cảnh dạng sóng \texttt{tb\_soc\_full} trên SimVision: DMA/Mini-NPU, SPI, UART, CRC32 và \texttt{CPU0/CPU1} chạy song song]{\includegraphics[width=0.96\linewidth]{simvision_tb_full.png}}
+\vspace{4pt}
+\subfloat[Zoom vùng Watchdog Reboot (\texttt{wdt\_rst} xung 1 chu kỳ, \texttt{w\_core1\_rst=1} park \texttt{CPU1}, \texttt{gpio\_out: A55A $\to$ BEEF})]{\includegraphics[width=0.52\linewidth]{simvision_wdt_zoom.png}}\hfill
+\subfloat[Log chạy thực tế trên server \texttt{asiclab} (Xcelium RTL/GLS + Conformal LEC $4.931/4.931$)]{\includegraphics[width=0.45\linewidth]{server_logs_vm1.png}}
+\caption{Ảnh chụp dạng sóng Cadence SimVision 24.03 và log kiểm chứng thực tế trên server \texttt{vm1} (\texttt{asiclab}).}
+\label{fig:simvision_server_logs}
+\end{figure}

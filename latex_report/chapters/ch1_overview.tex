@@ -1,0 +1,49 @@
+% ==============================================================================
+% CHƯƠNG 1: GIỚI THIỆU ĐỀ TÀI VÀ YÊU CẦU THIẾT KẾ
+% ==============================================================================
+\chapter{GIỚI THIỆU ĐỀ TÀI VÀ YÊU CẦU THIẾT KẾ}
+
+\section{Đặt vấn đề và Mục tiêu đồ án}
+Trong quy trình thiết kế vi mạch tích hợp chuyên dụng (ASIC), khoảng cách từ mô tả phần cứng mức truyền thanh ghi (\textit{Register Transfer Level -- RTL}) đến bố cục mặt nạ vật lý chế tạo chip (\textit{GDSII}) đòi hỏi sự cân bằng khắt khe giữa ba chỉ số cốt lõi \textbf{PPA}: \textit{Power} (Công suất tiêu thụ), \textit{Performance} (Tần số hoạt động / Timing Closure) và \textit{Area} (Diện tích đế bán dẫn). Đồ án cuối khóa học phần \textbf{CE434.R11 -- Chuyên đề thiết kế vi mạch 1} đặt mục tiêu hiện thực hóa trọn vẹn dòng chảy \textit{RTL-to-GDSII} cho một hệ thống SoC dùng lõi bộ xử lý RISC-V RV32I tích hợp Hard Macro SRAM, khối tăng tốc phần cứng và các ngoại vi chuẩn trên tiến trình công nghệ \textbf{Cadence GPDK 45nm}.
+
+Bên cạnh việc hoàn thành toàn bộ đặc tả bắt buộc của môn học, nhóm \textbf{PDK} chủ động nâng cấp hệ thống lên kiến trúc \textbf{Dual-Core SMP RV32I} với \textbf{2 Hard Macro SRAM}, mạng bus đa chủ (\textit{3-Master Round-Robin}), cơ chế bảo mật khởi động (\textit{Secure UART Bootloader + HW CRC-32 + Boot-Lock}), Watchdog Timer, DMA, và quy trình kiểm chứng -- tối ưu PPA hai góc PVT thực tế theo chuẩn công nghiệp (tham chiếu phương pháp luận đánh đổi Area--Power từ hội thảo kỹ thuật Faraday Technology).
+
+\section{Đối chiếu Yêu cầu Học phần và Phạm vi Hiện thực Mở rộng}
+
+Bảng~\ref{tab:spec_comparison} tổng hợp đối chiếu trực tiếp giữa yêu cầu tối thiểu của đồ án CE434.R11 và phạm vi kỹ thuật nhóm đã hoàn thiện, xác minh bằng log thực chạy trên máy chủ EDA.
+
+\begin{table}[H]
+\centering
+\caption{Đối chiếu yêu cầu tối thiểu của đồ án CE434.R11 và phạm vi hiện thực của Nhóm PDK.}
+\label{tab:spec_comparison}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{|>{\bfseries}p{3.0cm}|p{4.3cm}|X|}
+\hline
+\rowcolor{uitlight}
+Hạng mục & Yêu cầu tối thiểu (CE434.R11) & Hiện thực mở rộng của Nhóm PDK \\
+\hline
+Lõi xử lý CPU & Single-Core RISC-V RV32I (1 Master). & \textbf{Dual-Core SMP RV32I} (\texttt{u\_cpu0}, \texttt{u\_cpu1}, pipeline 5 tầng, Forwarding + Load-Use Hazard, Shared Adder + Unified Barrel Shifter). \\
+\hline
+Bộ nhớ SRAM & $1\times$ Hard Macro \texttt{sram\_2k\_macro} ($4\text{ KB}$). & \textbf{$2\times$ Hard Macro \texttt{sram\_2k\_macro}} (tổng $8\text{ KB}$, kiến trúc Harvard tách I-SRAM và D-SRAM phục vụ bài toán \textit{Multi-Macro Floorplan}). \\
+\hline
+Khối tăng tốc & $\ge 1$ Accelerator có Wrapper giao tiếp bus. & \textbf{Systolic Array $4\times 4$ Mini-NPU} (16 PE tích lũy đường chéo + tầng hậu xử lý ReLU / Shift / INT8 Clamp) + \textbf{Simple DMA Master}. \\
+\hline
+Ngoại vi & 3 ngoại vi cơ bản: Timer, UART, GPIO. & Đủ 3 ngoại vi chuẩn + \textbf{HW CRC-32 IEEE 802.3}, \textbf{SPI Master 4-mode}, \textbf{Watchdog Timer}, \textbf{SysCtrl SMP} (Spinlock, Mailbox, Perf Counters) và \textbf{Secure UART Bootloader}. \\
+\hline
+Tiến trình \& Tần số & Cadence GPDK 45nm, tối thiểu $f \ge 50\text{ MHz}$ ($T \le 20\text{ ns}$). & Cadence GPDK 45nm, mục tiêu \textbf{$100\text{ MHz}$} ($T = 10{,}0\text{ ns}$, gấp đôi yêu cầu), kiểm tra 2 góc PVT thật: Slow $0{,}9\text{ V}/125^\circ\text{C}$ và Fast $1{,}1\text{ V}/0^\circ\text{C}$. \\
+\hline
+Kiểm chứng \& Tối ưu PPA & Synthesis, PnR, STA và đánh giá PPA. & Chuỗi kiểm chứng 5 tầng (\textbf{Verilator}, \textbf{Xcelium RTL/GLS}, \textbf{UVM-1.1d + SVA}, \textbf{Conformal LEC 3/3 100\%}, \textbf{Tempus 2-View MMMC}) + \textbf{Genus 5 kịch bản (ICG)} + \textbf{7 điểm Faraday PPA @ 100 MHz} + \textbf{Post-Route ECO}. \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Môi trường Công cụ EDA và Bố cục Báo cáo}
+Toàn bộ thực nghiệm phần cứng trong báo cáo được chạy trực tiếp trên hệ sinh thái công cụ thương mại và mã nguồn mở chuẩn hóa:
+\begin{itemize}[leftmargin=1.2cm, itemsep=2pt]
+  \item \textbf{Phân tích mã nguồn \& Tiền tổng hợp:} Verilator 5.029 (\texttt{--lint-only -Wall}), Yosys GPDK45 (kiểm chứng sơ bộ), Vivado 2022.2 (tham chiếu OOC trên FPGA KV260).
+  \item \textbf{Mô phỏng \& Kiểm chứng chức năng:} Cadence Xcelium 24.03-s013 (RTL \& Post-PnR GLS), Siemens QuestaSim 2021.2\_1 (\texttt{UVM-1.1d} / \texttt{QUESTA\_UVM-1.2.3} + SVA), Cadence Conformal LEC 24.10.
+  \item \textbf{Thiết kế Vật lý \& Ký xác nhận (Sign-off):} Cadence Genus 21.10 (Logic Synthesis + ICG Clock Gating), Cadence Innovus 21.19-s058\_1 (Floorplan, PDN, Placement, CCOpt CTS, NanoRoute, ECO, RC Extraction, GDSII), Cadence Tempus 23.14-s089\_1 (Standalone 2-View MMMC STA + SI Crosstalk + Power).
+\end{itemize}
+
+Báo cáo được tổ chức thành 6 chương: Chương~1 trình bày tổng quan yêu cầu; Chương~2 phân tích chi tiết kiến trúc SoC Dual-Core RV32I và bản đồ bộ nhớ; Chương~3 trình bày chuỗi kiểm chứng chức năng đa tầng; Chương~4 mô tả quy trình tổng hợp logic và thiết kế vật lý RTL-to-GDSII; Chương~5 phân tích chuyên sâu thực nghiệm đánh đổi PPA chuẩn Faraday 7 điểm @ $100\text{ MHz}$, đối chiếu Innovus--Tempus và giới hạn kit GPDK45; Chương~6 tổng kết hậu kiểm độc lập 2 vòng và định hướng phát triển.

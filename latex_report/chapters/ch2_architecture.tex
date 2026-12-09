@@ -1,0 +1,128 @@
+% ==============================================================================
+% CHƯƠNG 2: KIẾN TRÚC HỆ THỐNG SoC DUAL-CORE RISC-V RV32I
+% ==============================================================================
+\chapter{KIẾN TRÚC HỆ THỐNG SoC DUAL-CORE RISC-V RV32I}
+
+\section{Sơ đồ khối tổng thể hệ thống (\texttt{soc\_top})}
+Hệ thống \texttt{soc\_top} hoạt động trên miền xung nhịp đồng bộ đơn \texttt{i\_clk} (mục tiêu $100\text{ MHz}$) kết hợp tín hiệu reset bất đồng bộ tích cực mức thấp \texttt{i\_resetn} (đảm bảo sạch Scan-DRC và không lan truyền trạng thái \texttt{'x'} ở Post-PnR GLS) cùng các nhánh reset mềm nội bộ (\texttt{w\_wdt\_rst}, \texttt{w\_core1\_rst}) được bảo vệ chống \textit{orphan ready} trên bus. Toàn bộ thiết kế gồm \textbf{16 module RTL chuẩn Verilog-2001}, tuân thủ nghiêm ngặt cặp chỉ thị \texttt{`default\_nettype none / wire} ở cả 16/16 tập tin.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  master/.style={draw=black!85, fill=gray!6, thick, rounded corners=2pt, minimum width=3.4cm, minimum height=1.25cm, align=center},
+  bus/.style={draw=black!90, fill=gray!14, very thick, rounded corners=2pt, minimum width=14.4cm, minimum height=0.95cm, align=center},
+  sram/.style={draw=black!85, fill=gray!6, thick, rounded corners=2pt, minimum width=4.0cm, minimum height=1.25cm, align=center},
+  accel/.style={draw=black!85, fill=gray!6, thick, rounded corners=2pt, minimum width=4.0cm, minimum height=1.25cm, align=center},
+  periph/.style={draw=black!75, fill=white, thick, rounded corners=2pt, minimum width=2.25cm, minimum height=1.05cm, align=center},
+  darr/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]}, thick, draw=black!85}
+]
+  % Masters row (top)
+  \node[master] (cpu0) at (-4.6, 2.2) {\textbf{CPU0 (Hart 0)}\\RV32I 5-Stage\\Boot \texttt{0x0000\_0000}};
+  \node[master] (cpu1) at (0.0,  2.2) {\textbf{CPU1 (Hart 1)}\\RV32I 5-Stage\\Boot \texttt{CORE1\_BOOT\_PC}};
+  \node[master] (dma)  at (4.6,  2.2) {\textbf{Simple DMA}\\Master ID = 2\\D-SRAM $\leftrightarrow$ NPU};
+
+  % Interconnect Bus (middle)
+  \node[bus] (bus) at (0.0, 0.25) {\textbf{soc\_bus: Harvard Dual-Channel Interconnect \& 3-Master Round-Robin Arbiter}\\Kênh I-SRAM (\texttt{CPU0 / CPU1 / D-Bus}) \quad | \quad Kênh Data/MMIO (\texttt{CPU0 / CPU1 / DMA}) \quad | \quad \texttt{Boot-Lock} \& \texttt{Orphan-Drop}};
+
+  % SRAM + Accel row (middle-bottom, well separated)
+  \node[sram]  (isram) at (-4.4, -1.85) {\textbf{Shared I-SRAM (4 KB)}\\\texttt{sram\_2k\_macro} \#0\\\texttt{0x0000\_0000--0x0FFF}};
+  \node[sram]  (dsram) at (0.2,  -1.85) {\textbf{Shared D-SRAM (4 KB)}\\\texttt{sram\_2k\_macro} \#1\\\texttt{0x0000\_1000--0x1FFF}};
+  \node[accel] (npu)   at (4.8,  -1.85) {\textbf{Mini-NPU (4$\times$4 Systolic)}\\16 PE + ReLU/Shift/Clamp\\\texttt{0x1000\_0000}};
+
+  % Peripherals row (bottom, below clean peripheral bus rail)
+  \node[periph] (timer) at (-6.0, -4.35) {\textbf{Timer 32b}\\\texttt{0x2000\_0000}};
+  \node[periph] (uart)  at (-3.6, -4.35) {\textbf{UART 8N1}\\\texttt{0x2000\_0100}};
+  \node[periph] (gpio)  at (-1.2, -4.35) {\textbf{GPIO 16b}\\\texttt{0x2000\_0200}};
+  \node[periph] (crc)   at ( 1.2, -4.35) {\textbf{HW CRC-32}\\\texttt{0x2000\_0300}};
+  \node[periph] (spi)   at ( 3.6, -4.35) {\textbf{SPI Master}\\\texttt{0x2000\_0400}};
+  \node[periph] (sys)   at ( 6.0, -4.35) {\textbf{SysCtrl/SMP}\\\texttt{WDT/Spinlock}};
+
+  % Master -> Bus arrows
+  \draw[darr] (cpu0.south) -- (cpu0.south |- bus.north);
+  \draw[darr] (cpu1.south) -- (cpu1.south |- bus.north);
+  \draw[darr] (dma.south)  -- (dma.south  |- bus.north);
+
+  % Bus -> SRAM/NPU arrows
+  \draw[darr] (isram.north) -- (isram.north |- bus.south);
+  \draw[darr] (dsram.north) -- (dsram.north |- bus.south);
+  \draw[darr] (npu.north)   -- (npu.north   |- bus.south);
+
+  % Clean Peripheral MMIO rail routed around the left edge (zero box crossings!)
+  \draw[very thick, draw=black!85] (-6.9, -0.225) -- (-6.9, -3.15) -- (6.0, -3.15);
+  \foreach \p in {timer,uart,gpio,crc,spi,sys} {
+    \draw[darr] (\p.north) -- (\p.north |- 0,-3.15);
+  }
+\end{tikzpicture}%
+}
+\caption{Sơ đồ khối kiến trúc hệ thống Dual-Core RISC-V RV32I SoC (\texttt{soc\_top}).}
+\label{fig:soc_arch}
+\end{figure}
+
+\section{Phân tích chi tiết các phân hệ RTL}
+
+Bảng~\ref{tab:rtl_modules} liệt kê đầy đủ cấu trúc 16 module RTL thuộc danh sách biên dịch thống nhất (\texttt{rtl/filelist\_soc.f}) xuyên suốt từ Verilator, Xcelium, QuestaSim UVM, Genus đến Conformal LEC.
+
+\begin{table}[H]
+\centering
+\caption{Danh mục các phân hệ và module RTL trong thiết kế \texttt{soc\_top}.}
+\label{tab:rtl_modules}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{|>{\bfseries}p{2.9cm}|p{3.9cm}|X|}
+\hline
+\rowcolor{uitlight}
+Phân hệ & Tập tin RTL (\texttt{rtl/}) & Chức năng và đặc điểm vi kiến trúc \\
+\hline
+Dual-Core RV32I (\texttt{u\_cpu0}, \texttt{u\_cpu1}) & \texttt{rv32i/rv32i\_core.v}, \texttt{rv32i\_alu.v}, \texttt{rv32i\_regfile.v} & 2 lõi 5 tầng IF/ID/EX/MEM/WB độc lập; tách stall front/back chống deadlock load-use; bảo toàn thanh ghi \texttt{ra} khi \texttt{JAL/JALR} sau \texttt{LW/SW}; ALU dùng bộ cộng chung và Unified Barrel Shifter (giảm $27{,}7\%$ diện tích cell); RegFile có async reset và WB-to-ID bypass; xuất \texttt{o\_instr\_retired}. \\
+\hline
+Bus \& Dual-SRAM Harvard & \texttt{bus/soc\_bus.v}, \texttt{mem/sram\_ctrl.v} & Tách Shared I-SRAM ($4\text{ KB}$) và Shared D-SRAM ($4\text{ KB}$) bọc $2\times$ \texttt{sram\_2k\_macro} (trễ 1 chu kỳ, hỗ trợ byte/halfword RMW). Trọng tài Round-Robin zero-starvation cho 3 Master (\texttt{CPU0/CPU1/DMA}); chặn \textit{orphan ready} bằng cờ \texttt{reg\_isram\_drop} / \texttt{reg\_d\_drop} khi soft-reset; khóa ghi vùng boot khi \texttt{BOOT\_LOCK=1}. \\
+\hline
+Mini-NPU \& DMA & \texttt{accel/pe.v}, \texttt{accelerator\_top.v}, \texttt{accel\_wrapper.v}, \texttt{dma/soc\_dma.v} & Mảng Systolic $4\times 4$ (16 PE) chuẩn Diagonal Skewing với \textit{operand isolation}, tầng hậu xử lý (ReLU + dịch phải số học + bão hòa INT8) và thanh ghi \texttt{A\_PACK/B\_PACK}. Khối DMA (Master ID 2) truyền luồng ma trận trực tiếp từ D-SRAM sang NPU. \\
+\hline
+Bảo mật \& SMP SysCtrl & \texttt{periph/soc\_crc32.v}, \texttt{periph/soc\_sysctrl.v} & Bộ tính phần cứng CRC-32 (IEEE 802.3, hỗ trợ byte/word) cho Secure UART Bootloader; thanh ghi \texttt{BOOT\_LOCK} khóa cứng \texttt{0x0000\_0000--0x01FF}; Watchdog Timer (khóa nạp \texttt{0x5A5AA5A5}); thanh ghi SMP (\texttt{HART\_ID}, \texttt{CORE1\_CTRL}, \texttt{CORE1\_BOOT\_PC}, \texttt{SPINLOCK} nguyên tử, \texttt{MBOX\_0TO1/1TO0}) và bộ đếm \texttt{MCYCLE/MINSTRET0/MINSTRET1}. \\
+\hline
+Ngoại vi chuẩn & \texttt{periph/soc\_timer.v}, \texttt{soc\_uart.v}, \texttt{soc\_gpio.v}, \texttt{soc\_spi.v} & Timer 32-bit kèm Prescaler; UART 8N1 (16-bit baud divider, mặc định $868$ chu kỳ/bit tương ứng $115200\text{ bps}$ @ $100\text{ MHz}$); GPIO 16-bit có đồng bộ 2 tầng flop chống metastability; SPI Master 8-bit đủ 4 chế độ \texttt{(CPOL, CPHA)}. \\
+\hline
+Top-Level & \texttt{rtl/soc\_top.v} & Tích hợp toàn bộ 2 lõi, 2 SRAM macro, Bus, DMA, Mini-NPU và 6 ngoại vi; $20$ Primary Inputs và $37$ Primary Outputs. \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Bản đồ bộ nhớ (Memory Map) và Bộ Firmware kiểm thử}
+
+Không gian địa chỉ 32-bit được phân hoạch gọn gàng theo chuẩn bộ nhớ ánh xạ (\textit{Memory-Mapped I/O}) như trong Bảng~\ref{tab:memmap}. Đồng thời, nhóm viết bộ hợp ngữ \texttt{scripts/rv32i\_asm.py} biên dịch ba chương trình firmware kiểm thử thực tế:
+\begin{enumerate}[leftmargin=1.2cm, itemsep=2pt]
+  \item \texttt{soc\_full\_test.hex} ($438$ word): Tự kiểm tra toàn diện 2 giai đoạn -- Giai đoạn~1 chạy song song Dual-Core SMP (khởi động CPU1, tranh chấp Spinlock, trao đổi Mailbox), DMA stream sang Mini-NPU $4\times 4$, Timer, SPI, CRC-32, kiểm chứng chặn ghi trái phép \texttt{BOOT\_LOCK}; tiếp theo cố tình để Watchdog tràn gây reboot; Giai đoạn~2 xác minh khôi phục sạch sau Watchdog và đọc bộ đếm hiệu năng.
+  \item \texttt{bootloader.hex} ($85$ word): Chương trình nạp bảo mật nằm trong vùng khóa \texttt{0x0000\_0000}\allowbreak--\allowbreak\texttt{0x01FF}, đồng bộ byte \texttt{0x7F $\to$ 'y'}, nạp ứng dụng vào \texttt{0x0000\_0200}, tính đồng thời HW CRC-32; nếu sai CRC trả \texttt{NAK (0x15)} và từ chối chạy, nếu đúng trả \texttt{EOT (0x04)}, kích hoạt \texttt{BOOT\_LOCK=1} và nhảy sang ứng dụng.
+  \item \texttt{app\_update.hex} ($26$ word): Ứng dụng đích nạp qua UART, xuất mẫu kiểm chứng \texttt{GPIO\_OUT = 0xCAFE} và truyền chuỗi \texttt{"OK!"} qua UART TX.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Bản đồ phân vùng địa chỉ (Memory Map) của hệ thống Dual-Core RV32I SoC.}
+\label{tab:memmap}
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{|l|l|X|}
+\hline
+\rowcolor{uitlight}
+\textbf{Dải địa chỉ} & \textbf{Phân vùng / Ngoại vi} & \textbf{Ghi chú truy cập \& Bảo mật} \\
+\hline
+\texttt{0x0000\_0000 -- 0x0000\_01FF} & I-SRAM: Boot Region ($512\text{ B}$) & Chứa Secure Bootloader; khóa ghi cứng khi \texttt{BOOT\_LOCK = 1} (kích hoạt cờ \texttt{boot\_viol}). \\
+\texttt{0x0000\_0200 -- 0x0000\_0FFF} & I-SRAM: App Region ($3{,}5\text{ KB}$) & Nằm trong \texttt{sram\_2k\_macro} \#0 ($1024 \times 32\text{-bit}$). \\
+\texttt{0x0000\_1000 -- 0x0000\_1FFF} & Shared D-SRAM ($4\text{ KB}$) & Nằm trong \texttt{sram\_2k\_macro} \#1; hỗ trợ truy cập byte/halfword/word cho CPU0, CPU1 và DMA. \\
+\texttt{0x1000\_0000 -- 0x1000\_00FF} & Mini-NPU Systolic $4\times 4$ & Thanh ghi \texttt{CTRL/STATUS}, \texttt{A\_PACK}, \texttt{B\_PACK}, \texttt{POST\_CFG}, 16 kết quả \texttt{C[0..15]}. \\
+\texttt{0x1000\_0100 -- 0x1000\_01FF} & Simple DMA Controller & Địa chỉ nguồn \texttt{SRC}, đích \texttt{DST}, độ dài \texttt{LEN}, kích hoạt \texttt{START}. \\
+\texttt{0x2000\_0000 -- 0x2000\_00FF} & Timer 32-bit & Bộ đếm, Prescaler 16-bit, thanh ghi so sánh Compare. \\
+\texttt{0x2000\_0100 -- 0x2000\_01FF} & UART 8N1 Controller & \texttt{TXDATA}, \texttt{RXDATA}, \texttt{STATUS}, \texttt{CTRL}, \texttt{BAUD}. \\
+\texttt{0x2000\_0200 -- 0x2000\_02FF} & GPIO 16-bit & \texttt{DATA\_OUT}, \texttt{DATA\_IN} (2-FF sync), \texttt{OE}. \\
+\texttt{0x2000\_0300 -- 0x2000\_03FF} & HW CRC-32 Engine & IEEE 802.3 (\texttt{0xEDB88320}), nạp byte hoặc word 32-bit. \\
+\texttt{0x2000\_0400 -- 0x2000\_04FF} & SPI Master 4-Mode & Hỗ trợ đầy đủ 4 chế độ \texttt{(CPOL, CPHA)} và điều khiển \texttt{CS\_N}. \\
+\texttt{0x2000\_0500 -- 0x2000\_05FF} & SysCtrl / SMP / WDT & \texttt{BOOT\_LOCK}, \texttt{WDT}, \texttt{HART\_ID}, \texttt{CORE1\_CTRL/PC}, \texttt{SPINLOCK}, \texttt{MBOX}, \texttt{MCYCLE/MINSTRET}. \\
+\hline
+\end{tabularx}
+\end{table}
+
+\paragraph{Lưu ý kiến trúc về Watchdog Reset:} Xung \texttt{w\_wdt\_rst} (1 chu kỳ xung nhịp) đưa trực tiếp \texttt{CPU0}, \texttt{DMA}, trạng thái \texttt{SPINLOCK/MBOX} và hai bộ lọc bus về trạng thái khởi tạo, đồng thời đưa \texttt{CPU1} về trạng thái tạm dừng (\texttt{core1\_en = 0}). Các ngoại vi slave (\texttt{NPU}, \texttt{CRC32}, \texttt{SPI}, \texttt{UART}, \texttt{Timer}) không nối \texttt{w\_wdt\_rst} nhằm giữ cấu hình debug/log xuyên qua reset mềm, do đó firmware cần chủ động khởi tạo lại thanh ghi \texttt{CTRL} của ngoại vi trước khi sử dụng lại sau Watchdog reboot.

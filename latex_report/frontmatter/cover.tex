@@ -1,0 +1,74 @@
+% ==============================================================================
+% TRANG BÌA CHÍNH — CHUẨN ĐỒ ÁN UIT (KHUNG ĐEN KÉP & LOGO ĐỒ ÁN 1)
+% ==============================================================================
+\begin{titlepage}
+\newgeometry{left=1.25cm,right=1.25cm,top=1.25cm,bottom=1.25cm}
+\thispagestyle{empty}
+\setlength{\fboxsep}{10pt}
+\setlength{\fboxrule}{2.2pt}
+\noindent\color{black}\fbox{%
+  \color{black}\setlength{\fboxrule}{0.9pt}\fbox{%
+    \color{black}
+    \begin{minipage}[t][0.935\textheight][t]{0.91\textwidth}
+      \centering
+      \vspace*{0.75cm}
+
+      {\bfseries\fontsize{13}{16}\selectfont \TenDaiHoc\par}
+      \vspace{0.2cm}
+      {\bfseries\fontsize{13.5}{17}\selectfont \TenTruong\par}
+      \vspace{0.2cm}
+      {\bfseries\fontsize{12.5}{15}\selectfont \TenKhoa\par}
+
+      \vspace{0.85cm}
+      % Ảnh logo UIT lấy trực tiếp từ Đồ án 1 (720x620 RGB)
+      \includegraphics[width=0.25\textwidth]{uit_logo_cover.png}
+
+      \vspace{0.9cm}
+      {\bfseries\fontsize{17}{21}\selectfont \LoaiBaoCao\par}
+      \vspace{0.25cm}
+      {\fontsize{11.5}{14}\selectfont \textit{(Thiết kế Vật lý Vi mạch -- RTL-to-GDSII Flow)}\par}
+
+      \vspace{0.55cm}
+      \begin{minipage}{0.90\textwidth}
+        \centering
+        {\bfseries\fontsize{15}{21}\selectfont \TenDeTaiVN\par}
+        \vspace{0.35cm}
+        {\itshape\fontsize{11.5}{15}\selectfont \color{black!85}\TenDeTaiEN\par}
+      \end{minipage}
+
+      \vfill
+
+      \begin{minipage}{0.84\textwidth}
+        \fontsize{11.5}{16}\selectfont
+        \textbf{Môn học:} \MonHoc\par
+        \vspace{0.25cm}
+        \textbf{Giảng viên hướng dẫn:} \GiangVien\par
+        \vspace{0.25cm}
+        \textbf{Nhóm thực hiện:} Nhóm \textbf{\TenNhom}\par
+        \vspace{0.3cm}
+        \centering
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{|c|l|c|}
+          \hline
+          \rowcolor{uitlight}
+          \textbf{STT} & \textbf{Họ và tên sinh viên} & \textbf{MSSV} \\
+          \hline
+          1 & Phạm Hoàng Hùng & 23520574 \\
+          \hline
+          2 & Bùi Tấn Đạt & 23520244 \\
+          \hline
+          3 & Đinh Khánh Đăng & 23520224 \\
+          \hline
+          4 & Phạm Chí Đạt & 23520265 \\
+          \hline
+        \end{tabular}
+      \end{minipage}
+
+      \vspace{0.85cm}
+      {\bfseries\fontsize{12}{15}\selectfont TP. HỒ CHÍ MINH, \MakeUppercase{\ThoiGian}\par}
+      \vspace*{0.5cm}
+    \end{minipage}
+  }%
+}
+\restoregeometry
+\end{titlepage}

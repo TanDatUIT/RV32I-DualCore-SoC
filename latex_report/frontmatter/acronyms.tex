@@ -1,0 +1,55 @@
+% ==============================================================================
+% DANH MỤC TỪ VIẾT TẮT (Dùng longtable tự ngắt trang sạch sẽ)
+% ==============================================================================
+\chapter*{DANH MỤC TỪ VIẾT TẮT}
+\addcontentsline{toc}{chapter}{DANH MỤC TỪ VIẾT TẮT}
+
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{longtable}{|p{2.3cm}|p{5.5cm}|p{7.1cm}|}
+\hline
+\rowcolor{uitlight}
+\textbf{Viết tắt} & \textbf{Tiếng Anh đầy đủ} & \textbf{Ý nghĩa tiếng Việt} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{uitlight}
+\textbf{Viết tắt} & \textbf{Tiếng Anh đầy đủ} & \textbf{Ý nghĩa tiếng Việt} \\
+\hline
+\endhead
+\hline
+\endfoot
+ASIC & Application-Specific Integrated Circuit & Vi mạch tích hợp chuyên dụng \\
+CCOpt & Clock Concurrent Optimization & Tối ưu đồng thời cây xung nhịp và datapath \\
+CPPR & Clock Path Pessimism Removal & Loại bỏ độ bi quan nhánh xung nhịp chung \\
+CRC-32 & Cyclic Redundancy Check (32-bit) & Mã kiểm tra dư vòng 32-bit chuẩn IEEE 802.3 \\
+CTS & Clock Tree Synthesis & Tổng hợp cây phân phối xung nhịp \\
+DMA & Direct Memory Access & Truy cập bộ nhớ trực tiếp \\
+DRC & Design Rule Check & Kiểm tra quy tắc thiết kế vật lý \\
+DRV & Design Rule Violation & Vi phạm quy tắc điện học (\texttt{max\_tran}, \texttt{max\_cap}, \texttt{max\_fanout}) \\
+ECO & Engineering Change Order & Chỉnh sửa tối ưu hậu định tuyến \\
+GDSII & Graphic Data System II & Định dạng tập tin mặt nạ bố cục chế tạo chip \\
+GLS & Gate-Level Simulation & Mô phỏng mức cổng logic sau tổng hợp / PnR \\
+GPDK45 & Generic Process Design Kit 45nm & Bộ thư viện công nghệ học thuật 45nm của Cadence \\
+ICG & Integrated Clock Gating & Tế bào khóa xung nhịp tích hợp (\texttt{TLATNTSCAX*}) \\
+LEC & Logic Equivalence Checking & Kiểm tra tương đương logic hình thức \\
+MMMC & Multi-Mode Multi-Corner & Phân tích đa chế độ, đa góc công nghệ PVT \\
+NPU & Neural Processing Unit & Khối tăng tốc tính toán mạng nơ-ron (Systolic $4\times 4$) \\
+OCV & On-Chip Variation & Biến thiên tham số nội chip \\
+PDN & Power Distribution Network & Mạng phân phối nguồn điện (Rings / Stripes) \\
+PnR & Place and Route & Đặt linh kiện và đi dây vật lý \\
+PPA & Power, Performance, and Area & Bộ ba chỉ số Công suất -- Hiệu năng -- Diện tích \\
+PVT & Process, Voltage, Temperature & Quy trình chế tạo -- Điện áp -- Nhiệt độ \\
+RTL & Register Transfer Level & Mức truyền thanh ghi (Verilog-2001) \\
+SDC & Synopsys Design Constraints & Tập tin ràng buộc thời gian và thiết kế \\
+SI & Signal Integrity & Toàn vẹn tín hiệu (xuyên nhiễu điện dung coupling) \\
+SMP & Symmetric Multiprocessing & Đa xử lý đối xứng (Dual-Core CPU0/CPU1) \\
+SoC & System-on-Chip & Hệ thống tích hợp trên một vi mạch \\
+SPEF & Standard Parasitic Exchange Format & Định dạng trao đổi ký sinh điện trở -- điện dung RC \\
+STA & Static Timing Analysis & Phân tích định thời tĩnh \\
+SVA & SystemVerilog Assertions & Khẳng định kiểm tra giao thức phần cứng \\
+UVM & Universal Verification Methodology & Phương pháp luận kiểm chứng chuẩn công nghiệp \\
+WDT & Watchdog Timer & Bộ định thời giám sát tự khôi phục hệ thống \\
+WNS / TNS & Worst / Total Negative Slack & Độ dự phòng thời gian xấu nhất / tổng độ âm thời gian \\
+\end{longtable}
+\normalsize
