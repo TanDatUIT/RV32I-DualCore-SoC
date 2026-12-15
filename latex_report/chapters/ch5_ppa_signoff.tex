@@ -49,7 +49,7 @@ FP5 (Base) & 0,85 & 116.051,4 & \textbf{91,56\%} & 710.623 & $\mathbf{-24{,}71 /
 
 \section{Phân tích Vật lý Ba Vùng Đánh đổi PPA}
 
-Hình~\ref{fig:area_power_curve}, Hình~\ref{fig:density_wall_wire}, Hình~\ref{fig:fp4_density_wall} và Hình~\ref{fig:fp6_routing_cmp} trực quan hóa trực tiếp số liệu đo từ Bảng~\ref{tab:area_power_7pts}, thể hiện rõ ba quy luật vật lý đặc trưng trong thiết kế ASIC:
+Hình~\ref{fig:area_power_curve}, Hình~\ref{fig:density_wall_wire} và Hình~\ref{fig:fp4_density_wall} (đối chiếu cùng Hình~\ref{fig:fp6_routing_hero} ở Chương~4) trực quan hóa trực tiếp số liệu đo từ Bảng~\ref{tab:area_power_7pts}, thể hiện rõ ba quy luật vật lý đặc trưng trong thiết kế ASIC:
 
 \begin{figure}[H]
 \centering
@@ -154,14 +154,7 @@ Hình~\ref{fig:area_power_curve}, Hình~\ref{fig:density_wall_wire}, Hình~\ref{
 \label{fig:fp4_density_wall}
 \end{figure}
 
-\paragraph{3. Điểm tối ưu toàn cục -- \texttt{FP6 (ICG 65\%, Post-ECO)}:} Nhờ giảm $9{,}53\%$ diện tích cell từ Genus và khóa xung $94{,}26\%$ flip-flop, tại \texttt{Target Util} $= 65\%$ (\texttt{Core Density \#2} $= 73{,}40\%$, tương ứng \texttt{Placement Row Density} $= 74{,}08\%$, Hình~\ref{fig:fp6_routing_cmp}), thiết kế đạt đồng thời \textbf{Die nhỏ gọn $135.382{,}4\ \mu\text{m}^2$ ($-21{,}8\%$ so với Base55)}, \textbf{Wirelength ngắn nhất $461{,}3\text{ mm}$ ($-16{,}4\%$)}, đóng sạch trên Innovus 2-Corner \textbf{Setup $+0{,}034\text{ ns}$ ($0$ path lỗi)}, \textbf{Hold $+0{,}142\text{ ns}$ ($0$ path lỗi)}, \textbf{$0$ DRC / $0$ Antenna / $0$ Connectivity / $0$ MaxCap} và cắt giảm gần một nửa tổng công suất xuống \textbf{$1{,}6679\text{ mW}$ ($-49{,}0\%$ so với \texttt{Base55} $3{,}2675\text{ mW}$)}.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.86\linewidth]{fp6_routing_hero.png}
-\caption{Bố cục định tuyến tại điểm tối ưu toàn cục \texttt{FP6\_icg\_u65} trên Innovus.}
-\label{fig:fp6_routing_cmp}
-\end{figure}
+\paragraph{3. Điểm tối ưu toàn cục -- \texttt{FP6 (ICG 65\%, Post-ECO)}:} Nhờ giảm $9{,}53\%$ diện tích cell từ Genus và khóa xung $94{,}26\%$ flip-flop, tại \texttt{Target Util} $= 65\%$ (\texttt{Core Density \#2} $= 73{,}40\%$, tương ứng \texttt{Placement Row Density} $= 74{,}08\%$), thiết kế đạt đồng thời \textbf{Die nhỏ gọn $135.382{,}4\ \mu\text{m}^2$ ($-21{,}8\%$ so với Base55)}, \textbf{Wirelength ngắn nhất $461{,}3\text{ mm}$ ($-16{,}4\%$)}, đóng sạch trên Innovus 2-Corner \textbf{Setup $+0{,}034\text{ ns}$ ($0$ path lỗi)}, \textbf{Hold $+0{,}142\text{ ns}$ ($0$ path lỗi)}, \textbf{$0$ DRC / $0$ Antenna / $0$ Connectivity / $0$ MaxCap} và cắt giảm gần một nửa tổng công suất xuống \textbf{$1{,}6679\text{ mW}$ ($-49{,}0\%$ so với \texttt{Base55} $3{,}2675\text{ mW}$)}. Đối chiếu trực tiếp Hình~\ref{fig:fp4_density_wall} (vùng bão hòa \texttt{FP4\_u78}) với bố cục định tuyến Sign-off của \texttt{FP6\_icg\_u65} tại Hình~\ref{fig:fp6_routing_hero} (Chương~4) cho thấy toàn bộ dây tín hiệu được kéo gọn trở lại các lớp thấp và trung (\texttt{Metal1}--\texttt{Metal6}), chấm dứt hoàn toàn tình trạng leo dây lên các lớp nguồn tầng cao.
 
 \section{Kiểm định STA Độc lập trên Cadence Tempus 23.14 (2-View MMMC)}
 Kịch bản \texttt{scripts/run\_tempus\_soc.tcl} thực thi STA độc lập bằng lệnh \texttt{read\_view\_definition scripts/soc.view} (chuẩn 2-View MMMC), nạp netlist sạch không filler \texttt{soc\_top\_pnr\_lec.v} ($0$ cảnh báo \texttt{FILL*}), đọc SPEF kèm tụ xuyên nhiễu SI ($123.248$ coupling caps cho FP6 và $144.028$ cho Base55) trên cả hai góc \texttt{rc\_worst} và \texttt{rc\_best}, bật \texttt{set\_propagated\_clock}, \texttt{onChipVariation + cppr both}, \texttt{aae -siAware true} rồi chạy \texttt{update\_timing -full}.
@@ -201,7 +194,7 @@ FP6 ICG (65\%) & Intra-Corner OCV ($\pm 5\%$, SI-Aware) & $-0{,}606 / -4{,}160\t
   \item \textbf{Giải lưới điện trở PDN độ chính xác cao (\texttt{-accuracy hd}):} Voltus dựng mô hình mạng gồm \textbf{86.129 điện trở trên lưới VDD}, \textbf{83.035 điện trở trên lưới VSS} và \textbf{22.077 điểm hút dòng (Current Taps)}, kết thúc với \textbf{0 Errors, 0 Warnings} và xuất bản đồ nhiệt lưu tại \texttt{reports/pnr/voltus/fp6\_icg\_u65/}.
 \end{enumerate}
 
-\paragraph{Giải thích sự phân bố nhiệt IR-Drop và trở kháng RLRP (Hình~\ref{fig:voltus_vdd_ir} đến Hình~\ref{fig:voltus_vdd_rlrp}):} Do 4 nguồn cấp áp \texttt{VDD/VSS} được đặt tại 4 góc vòng nguồn \texttt{Metal11}, điện áp tại vùng biên và 4 góc chip gần như lý tưởng ($0{,}900\text{ V}$, màu xanh lá/vàng, trở kháng RLRP thấp nhất $1{,}36\ \Omega$). Sụt áp và nhiễu đất phân bố đồng tâm, tăng dần vào vùng giữa chip (màu cam/đỏ sẫm) ngay vị trí hội tụ mật độ chuyển mạch cao của \texttt{u\_cpu1}, \texttt{u\_bus} và cạnh giáp hai SRAM macro. Tuy nhiên, nhờ lưới Core Rings \texttt{M10/M11} ($3{,}0\ \mu\text{m}$) kết hợp Stripes trực giao \texttt{M8/M9} bước dày $25\ \mu\text{m}$ và công suất được ICG cắt giảm một nửa, đỉnh sụt áp ở tâm chip chỉ là \textbf{$0{,}176\text{ mV}$ trên VDD} ($0{,}020\%\ \text{VDD}$, nhỏ hơn $255\times$ so với ngưỡng $45\text{ mV}$) và \textbf{$0{,}199\text{ mV}$ trên VSS}, đồng thời RLRP hai lưới VDD/VSS đối xứng sát ($11{,}11\ \Omega$ vs $11{,}32\ \Omega$), chứng minh lưới PDN không tồn tại điểm nghẽn dòng điện cục bộ.
+\paragraph{Tổng quan phân bố nhiệt IR-Drop và trở kháng RLRP (Hình~\ref{fig:voltus_vdd_ir} đến Hình~\ref{fig:voltus_vdd_rlrp}):} Do 4 nguồn cấp áp \texttt{VDD/VSS} đặt tại 4 góc vòng nguồn \texttt{Metal11}, điện áp vùng biên và 4 góc chip gần như lý tưởng ($0{,}900\text{ V}$, màu xanh lá/vàng, trở kháng RLRP thấp nhất $1{,}36\ \Omega$). Sụt áp và nhiễu đất phân bố đồng tâm, tăng dần vào vùng tâm hơi lệch trái ngay phía dưới cạnh đáy hai SRAM macro -- đúng điểm giao mật độ chuyển mạch cao giữa \texttt{u\_cpu1}, \texttt{u\_bus} và cạnh phải của \texttt{u\_cpu0}. Nhờ lưới Core Rings \texttt{M10/M11} ($3{,}0\ \mu\text{m}$) kết hợp Stripes trực giao \texttt{M8/M9} bước $25\ \mu\text{m}$ và công suất được ICG cắt giảm một nửa, đỉnh sụt áp ở tâm chip chỉ đạt \textbf{$0{,}176\text{ mV}$ trên VDD} ($0{,}185\text{ mV}$ toàn mạng) và \textbf{$0{,}199\text{ mV}$ trên VSS}, đồng thời RLRP hai lưới đối xứng sát ($11{,}11\ \Omega$ vs $11{,}32\ \Omega$), chứng minh lưới PDN không có điểm nghẽn dòng cục bộ.
 
 \begin{table}[H]
 \centering
@@ -214,13 +207,13 @@ FP6 ICG (65\%) & Intra-Corner OCV ($\pm 5\%$, SI-Aware) & $-0{,}606 / -4{,}160\t
 \rowcolor{uitlight}
 \textbf{Hạng mục đo Voltus 23.14} & \textbf{Giá trị đo thực tế} & \textbf{Tiêu chuẩn và Ý nghĩa vật lý} \\
 \hline
-Tổng công suất tĩnh (Voltus) & \textbf{$1{,}66785\text{ mW}$} & Internal $0{,}96373\text{ mW}$ ($57{,}78\%$) $\cdot$ Switching $0{,}69822\text{ mW}$ ($41{,}86\%$) $\cdot$ Leakage $0{,}00589\text{ mW}$ ($0{,}35\%$); khớp tuyệt đối Innovus $1{,}6679\text{ mW}$. \\
+Tổng công suất tĩnh (Voltus) & \textbf{$1{,}66785\text{ mW}$} & Internal $0{,}96373\text{ mW}$ ($57{,}78\%$) $\cdot$ Switching $0{,}69822\text{ mW}$ ($41{,}86\%$) $\cdot$ Leakage $0{,}00589\text{ mW}$ ($0{,}35\%$); khớp sát Innovus $1{,}6679\text{ mW}$. \\
 Tổng dòng tĩnh tiêu thụ & \textbf{$1{,}853\text{ mA}$} & Phân bố trên $22.077$ current taps ($169$ PGV views; $86.129$ R\textsubscript{VDD}, $83.035$ R\textsubscript{VSS}). \\
 \rowcolor{passgreen!10}
-\textbf{VDD Static IR Drop (M1 max)} & \textbf{$0{,}176\text{ mV}$} ($0{,}020\%\ \text{VDD}$) & Nhỏ hơn $255\times$ so với ngưỡng $5\%$ ($45\text{ mV}$) -- \textcolor{passgreen}{\textbf{0 vi phạm}}. \\
+\textbf{VDD Static IR Drop (M1 max)} & \textbf{$0{,}176\text{ mV}$} ($0{,}185\text{ mV}$ toàn mạng) & $0{,}020\%\ \text{VDD}$, nhỏ hơn $255\times$ ngưỡng $5\%$ ($45\text{ mV}$) -- \textcolor{passgreen}{\textbf{0 vi phạm}}. \\
 \rowcolor{passgreen!10}
-\textbf{VSS Ground Bounce (M1 max)} & \textbf{$0{,}199\text{ mV}$} (Avg $0{,}139\text{ mV}$) & Nhỏ hơn $226\times$ so với ngưỡng $45\text{ mV}$ -- \textcolor{passgreen}{\textbf{0 vi phạm}}. \\
-Effective Drop (\texttt{VDD+VSS}) & Avg $0{,}288\text{ mV}$ $\cdot$ \textbf{Max $0{,}384\text{ mV}$} & Min $61{,}771\ \mu\text{V}$; đỉnh chỉ $0{,}043\%\ \text{VDD}$ tại vùng tâm \texttt{u\_cpu1}/\texttt{u\_bus}. \\
+\textbf{VSS Ground Bounce (M1 max)} & \textbf{$0{,}199\text{ mV}$} (Avg $0{,}139\text{ mV}$) & Nhỏ hơn $226\times$ ngưỡng $45\text{ mV}$ -- \textcolor{passgreen}{\textbf{0 vi phạm}}. \\
+Effective Drop (\texttt{VDD+VSS}) & Avg $0{,}288\text{ mV}$ $\cdot$ \textbf{Max $0{,}384\text{ mV}$} & Min $61{,}771\ \mu\text{V}$; đỉnh chỉ $0{,}043\%\ \text{VDD}$ tại vùng tâm \texttt{u\_cpu1}/\texttt{u\_bus}/\texttt{u\_cpu0}. \\
 Trở kháng \textbf{RLRP (VDD)} & Min $1{,}362$ $\cdot$ Avg $6{,}168$ $\cdot$ \textbf{Max $11{,}105\ \Omega$} & Mạng Rings M10/M11 + Stripes M8/M9 phân bố đồng đều toàn lõi. \\
 Trở kháng \textbf{RLRP (VSS)} & Min $1{,}561$ $\cdot$ Avg $6{,}360$ $\cdot$ \textbf{Max $11{,}318\ \Omega$} & Đối xứng sát với lưới VDD, không tồn tại điểm nghẽn cục bộ. \\
 Toàn vẹn lưới (Grid Integrity) & \textbf{0 Errors, 0 Warnings} & $0$ Missing PGV, $0$ Disconnected Instances, $0$ Floating Pins, $0$ Dropped Sources, $0$ EM/IR Violations. \\
@@ -235,7 +228,7 @@ Toàn vẹn lưới (Grid Integrity) & \textbf{0 Errors, 0 Warnings} & $0$ Missi
 \label{fig:voltus_vdd_ir}
 \end{figure}
 
-Dựa vào hình trên, tất cả các bậc điện áp trên thang màu bên phải đều hiển thị $0{,}900\text{ V}$ do tổng độ sụt áp cực đại toàn chip dưới $0{,}2\text{ mV}$ ($0{,}176\text{ mV}$ tại lớp tải \texttt{Metal1} và $0{,}185\text{ mV}$ toàn mạng, tương đương $0{,}020\%\ \text{VDD}$, nhỏ hơn $255\times$ so với ngưỡng $45\text{ mV}$). Hình thái phân bố có dạng đồng tâm rất rõ: 4 góc đặt nguồn áp lý tưởng trên vòng nguồn \texttt{Metal11} giữ màu xanh lá/vàng (điện áp sát $0{,}900\text{ V}$), trong khi vùng đỏ sẫm ($8\%$ số node lưới) tập trung ở chính giữa nửa dưới chip, trùng khớp vị trí hội tụ mật độ chuyển mạch cao của \texttt{u\_cpu1}, \texttt{u\_bus} và cạnh tiếp giáp \texttt{u\_cpu0}/\texttt{u\_accel}. Hai góc trên-trái và trên-phải của 2 Hard Macro SRAM không có ray stdcell \texttt{Metal1} đi qua mà được cấp điện trực tiếp từ Block Rings \texttt{Metal5/Metal6} nối lên Stripes \texttt{M8/M9}.
+Dựa vào hình trên, tất cả các bậc điện áp trên thang màu bên phải đều hiển thị $0{,}900\text{ V}$ do độ sụt áp VDD cực đại toàn chip dưới $0{,}2\text{ mV}$ ($0{,}176\text{ mV}$ tại lớp tải \texttt{Metal1} và $0{,}185\text{ mV}$ tính cả lưới nguồn tầng trên, tương đương $0{,}020\%\ \text{VDD}$). Hình thái phân bố có dạng đồng tâm rất rõ: 4 góc đặt nguồn áp lý tưởng trên vòng nguồn \texttt{Metal11} giữ màu xanh lá/vàng (điện áp sát $0{,}900\text{ V}$), trong khi vùng đỏ sẫm ($8\%$ số node lưới) tập trung ở vùng tâm hơi lệch trái ngay dưới cạnh đáy hai SRAM macro, trùng khớp vị trí hội tụ mật độ chuyển mạch cao của \texttt{u\_cpu1}, \texttt{u\_bus} và cạnh phải của \texttt{u\_cpu0}. Hai góc trên-trái và trên-phải của 2 Hard Macro SRAM không có ray stdcell \texttt{Metal1} đi qua mà được cấp điện trực tiếp từ Block Rings \texttt{Metal5/Metal6} nối lên Stripes \texttt{M8/M9}.
 
 \begin{figure}[H]
 \centering

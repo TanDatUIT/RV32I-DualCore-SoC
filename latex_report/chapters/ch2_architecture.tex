@@ -32,13 +32,13 @@ Các điểm chỉnh sửa mã nguồn và kết quả kiểm tra tĩnh được
 Dựa vào hình trên, luồng kiểm tra tĩnh chạy Verilator 5.029 (\texttt{--lint-only -Wall --sv --no-timing}) trên $16$ tệp RTL tổng hợp trong \texttt{rtl/filelist\_soc.f} cộng thêm $1$ mô hình hành vi \texttt{sim/sram\_2k\_macro.v}, tạo thành $17$ module đầu vào lint (khi mô phỏng Xcelium kèm testbench \texttt{tb\_soc\_full.v} thì tổng số là $18$ unique modules / $38$ instances). Phần trích mã ở nửa dưới cửa sổ terminal đối chứng đúng vị trí các điểm chỉnh sửa đã nêu tại \texttt{rv32i\_alu.v:32,52}, \texttt{soc\_uart.v:129}, \texttt{soc\_gpio.v:34--35} và \texttt{soc\_bus.v:176,181,206}.
 
 \subsection{Cơ chế Kết nối Hệ thống trong \texttt{soc\_top.v} và \texttt{soc\_bus.v}}
-Tất cả 16 module được tích hợp đồng bộ trong \texttt{rtl/soc\_top.v} trên miền xung nhịp đơn \texttt{i\_clk} (mục tiêu $100\text{ MHz}$) và kết nối với nhau qua giao thức bắt tay \texttt{req/ready} chuẩn hóa bởi \texttt{soc\_bus.v}:
+Toàn bộ $16$ tệp RTL ($15$ module con và \texttt{soc\_top.v}) được tích hợp đồng bộ trên miền xung nhịp đơn \texttt{i\_clk} (mục tiêu $100\text{ MHz}$) và kết nối với nhau qua giao thức bắt tay \texttt{req/ready} chuẩn hóa bởi \texttt{soc\_bus.v}:
 \begin{itemize}[leftmargin=1.15cm, itemsep=2pt]
   \item \textbf{Tầng Master (3 chủ bus độc lập):} \texttt{u\_cpu0} (Hart 0, khởi động cố định tại \texttt{0x0000\_0000}), \texttt{u\_cpu1} (Hart 1, khởi động theo \texttt{CORE1\_BOOT\_PC} khi được \texttt{CPU0} mở khóa) và \texttt{u\_dma} (Master ID = 2) cùng nối vào \texttt{u\_bus}.
   \item \textbf{Phân tách Harvard 2 kênh song song trong \texttt{soc\_bus.v}:}
     \begin{itemize}[leftmargin=0.8cm, itemsep=1.5pt]
       \item \textit{Kênh I-SRAM nhanh:} Trọng tài Round-Robin phục vụ lệnh nạp (\textit{Instruction Fetch}) cho \texttt{CPU0} và \texttt{CPU1} trên \texttt{u\_isram\_ctrl}; tự động nhường quyền sạch cho D-Bus khi bootloader ghi ảnh ứng dụng vào I-SRAM (chặn cứng nếu \texttt{BOOT\_LOCK=1} và địa chỉ rơi vào \texttt{0x0000\_0000--0x01FF}).
-      \item \textit{Kênh Data/MMIO 3-Master:} Trọng tài Round-Robin công bằng không bỏ đói (\textit{zero-starvation}) giữa D-Bus của \texttt{CPU0} (ID~0), \texttt{CPU1} (ID~1) và \texttt{DMA} (ID~2), giải mã nhóm địa chỉ \texttt{addr[31:28]} và \texttt{addr[11:8]} phân tuyến trực tiếp tới \texttt{u\_dsram\_ctrl}, \texttt{u\_accel}, \texttt{u\_dma} và 6 ngoại vi MMIO.
+      \item \textit{Kênh Data/MMIO 3-Master:} Trọng tài Round-Robin công bằng không bỏ đói (\textit{zero-starvation}) giữa D-Bus của \texttt{CPU0} (ID~0), \texttt{CPU1} (ID~1) và \texttt{DMA} (ID~2), giải mã địa chỉ theo \texttt{addr[31:12]} (cho I-SRAM và D-SRAM) cùng \texttt{addr[31:8]} (cho Mini-NPU, DMA và 6 vùng ngoại vi MMIO) để phân tuyến trực tiếp tới đúng slave.
     \end{itemize}
   \item \textbf{Bảo vệ Reset mềm và Chống \textit{Orphan Ready}:} Khi Watchdog kích xung \texttt{w\_wdt\_rst} hoặc khi \texttt{CPU0} reset riêng \texttt{CPU1} qua \texttt{w\_core1\_rst}, hai thanh ghi lọc \texttt{reg\_isram\_drop} và \texttt{reg\_d\_drop} trong \texttt{soc\_bus.v} sẽ chủ động hủy tín hiệu \texttt{ready} còn tồn đọng của giao dịch đang dở dang trên SRAM, ngăn hẳn tình huống lõi vừa khởi động lại nhận nhầm dữ liệu cũ.
 \end{itemize}
@@ -133,7 +133,7 @@ Bảng~\ref{tab:rtl_modules} liệt kê đầy đủ cấu trúc 16 module RTL t
 \rowcolor{uitlight}
 Phân hệ & Tệp RTL (\texttt{rtl/}) & Chức năng và đặc điểm vi kiến trúc \\
 \hline
-Dual-Core RV32I (\texttt{u\_cpu0}, \texttt{u\_cpu1}) & \texttt{rv32i/rv32i\_core.v}, \texttt{rv32i\_alu.v}, \texttt{rv32i\_regfile.v} & 2 lõi 5 tầng IF/ID/EX/MEM/WB độc lập; tách stall front/back chống deadlock load-use; bảo toàn \texttt{ra} khi \texttt{JAL/JALR} sau \texttt{LW/SW}; ALU dùng Shared Adder + Unified Barrel Shifter (giảm $27{,}7\%$ diện tích); RegFile có async reset và WB-to-ID bypass; xuất \texttt{o\_instr\_retired}. \\
+Dual-Core RV32I (\texttt{u\_cpu0}, \texttt{u\_cpu1}) & \texttt{rv32i/rv32i\_core.v}, \texttt{rv32i/rv32i\_alu.v}, \texttt{rv32i/rv32i\_regfile.v} & 2 lõi 5 tầng IF/ID/EX/MEM/WB độc lập; tách stall front/back chống deadlock load-use; bảo toàn \texttt{ra} khi \texttt{JAL/JALR} sau \texttt{LW/SW}; ALU dùng Shared Adder + Unified Barrel Shifter (giảm $27{,}7\%$ diện tích); RegFile có async reset và WB-to-ID bypass; xuất \texttt{o\_instr\_retired}. \\
 \hline
 Bus và Dual-SRAM Harvard & \texttt{bus/soc\_bus.v}, \texttt{mem/sram\_ctrl.v} & Tách Shared I-SRAM ($4\text{ KB}$) và Shared D-SRAM ($4\text{ KB}$) bọc $2\times$ \texttt{sram\_2k\_macro} (trễ 2 chu kỳ đọc/ghi word, 4 chu kỳ byte/halfword RMW). Trọng tài Round-Robin 3 Master (\texttt{CPU0/CPU1/DMA}); chặn \textit{orphan ready} bằng \texttt{reg\_isram\_drop}/\texttt{reg\_d\_drop}; khóa ghi vùng boot khi \texttt{BOOT\_LOCK=1}. \\
 \hline
@@ -141,7 +141,7 @@ Mini-NPU và DMA & \texttt{accel/pe.v}, \texttt{accelerator\_top.v}, \texttt{acc
 \hline
 Bảo mật và SMP SysCtrl & \texttt{periph/soc\_crc32.v}, \texttt{periph/soc\_sysctrl.v} & Bộ tính phần cứng CRC-32 (IEEE 802.3, byte/word) cho Secure UART Bootloader; thanh ghi \texttt{BOOT\_LOCK} khóa cứng \texttt{0x0000\_0000--0x01FF}; Watchdog Timer (khóa nạp \texttt{0x5A5AA5A5}); thanh ghi SMP (\texttt{HART\_ID}, \texttt{CORE1\_CTRL/PC}, \texttt{SPINLOCK}, \texttt{MBOX\_0TO1/1TO0}) và bộ đếm \texttt{MCYCLE/MINSTRET0/1}. \\
 \hline
-Ngoại vi chuẩn & \texttt{periph/soc\_timer.v}, \texttt{soc\_uart.v}, \texttt{soc\_gpio.v}, \texttt{soc\_spi.v} & Timer 32-bit kèm Prescaler; UART 8N1 (16-bit baud divider, mặc định $868$ chu kỳ/bit = $115200\text{ bps}$ @ $100\text{ MHz}$); GPIO 16-bit có 2-FF sync chống metastability; SPI Master 8-bit đủ 4 chế độ \texttt{(CPOL, CPHA)}. \\
+Ngoại vi chuẩn & \texttt{periph/soc\_timer.v}, \texttt{periph/soc\_uart.v}, \texttt{periph/soc\_gpio.v}, \texttt{periph/soc\_spi.v} & Timer 32-bit kèm Prescaler; UART 8N1 (16-bit baud divider, mặc định $868$ chu kỳ/bit = $115200\text{ bps}$ @ $100\text{ MHz}$); GPIO 16-bit có 2-FF sync chống metastability; SPI Master 8-bit đủ 4 chế độ \texttt{(CPOL, CPHA)}. \\
 \hline
 Top-Level & \texttt{rtl/soc\_top.v} & Tích hợp toàn bộ 2 lõi, 2 SRAM macro, Bus, DMA, Mini-NPU và 6 ngoại vi; $20$ Primary Inputs và $37$ Primary Outputs. \\
 \hline
