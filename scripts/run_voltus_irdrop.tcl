@@ -11,8 +11,10 @@
 #   innovus -no_gui -files scripts/run_voltus_irdrop.tcl \
 #           -log reports/pnr/voltus.log < /dev/null
 #
-# KNOWN LIMITATION: GPDK45 has no .cl current library, so Voltus reports the
-# analysis as unavailable. The script records this as N/A instead of failing.
+# KNOWN LIMITATION (LEGACY IN-INNOVUS FLOW): Innovus 21.19 lacked a prebuilt .cl
+# library for GPDK45. True standalone Voltus 23.14 static IR-drop sign-off with
+# on-the-fly QRC techonly PGV generation is implemented in:
+#   scripts/run_voltus_standalone.tcl
 # ==============================================================================
 
 set DESIGN soc_top

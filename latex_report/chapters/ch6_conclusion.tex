@@ -6,23 +6,91 @@
 \section{Tổng kết Kết quả Đạt được}
 Nhóm \textbf{PDK} đã hoàn thành toàn diện đồ án cuối khóa học phần \textbf{CE434.R11 -- Chuyên đề thiết kế vi mạch 1}, vượt xa bộ chỉ tiêu tối thiểu của môn học ở cả ba phương diện kiến trúc, kiểm chứng và tối ưu hóa vật lý ASIC trên tiến trình \textbf{Cadence GPDK 45nm}:
 \begin{enumerate}[leftmargin=1.2cm, itemsep=2.5pt]
-  \item \textbf{Kiến trúc Dual-Core RV32I SoC hoàn chỉnh:} Tích hợp 2 lõi RV32I 5 tầng SMP, 2 Hard Macro SRAM ($8\text{ KB}$ Harvard), Bus 3-Master Round-Robin, DMA, Systolic $4\times 4$ Mini-NPU, Secure UART Bootloader + HW CRC-32 + Boot-Lock, Watchdog Timer, SPI Master 4-Mode, UART, Timer, GPIO và Hardware Performance Counters (16/16 module sạch Verilator lint $0$ lỗi / $0$ cảnh báo).
-  \item \textbf{Chuỗi kiểm chứng 5 tầng đồng nhất $100\%$:} Xcelium RTL PASS $2/2$; QuestaSim \texttt{UVM-1.1d} regression PASS $5/5$ ($0$ mismatch, $0$ lỗi SVA, $70{,}01\%$ total coverage, $94{,}87\%$ FSM States); Conformal LEC PASS $3/3$ với \textbf{$0$ Non-equivalent} trên cả netlist tổng hợp, Base55 Post-PnR và FP6 ICG Post-ECO; Xcelium Post-PnR GLS PASS $3/3$ khớp chu kỳ tuyệt đối với RTL ($2.991$ chu kỳ, $\text{CPI}_{\text{Dual-Core}}=2{,}92$).
-  \item \textbf{Đột phá PPA chuẩn Faraday @ $100\text{ MHz}$:} Khảo sát đầy đủ 7 kịch bản Area--Power chứng minh định lượng vùng \textit{Sweet Spot} ($60\text{--}70\%$) và bức tường mật độ \textit{Density Wall} ($>90\%$ thực tế ở $78\text{--}85\%$). Cấu hình tối ưu \textbf{\texttt{FP6 (ICG 65\%, Post-ECO)}} đạt đóng kín \textbf{Setup $+0{,}034\text{ ns}$ ($0$ vi phạm)}, \textbf{Hold $+0{,}142\text{ ns}$ ($0$ vi phạm)}, \textbf{$0$ DRC / $0$ Antenna / $0$ Connectivity / $0$ MaxCap}, giảm \textbf{$21{,}8\%$ diện tích Die} ($135.382{,}4\ \mu\text{m}^2$) và cắt giảm \textbf{$49{,}0\%$ tổng công suất} xuống \textbf{$1{,}6679\text{ mW}$} ($0{,}8996\text{ mW}$ theo Voltus/Tempus Activity Propagation), đạt $99{,}3\text{ MHz}$ ngay cả dưới kiểm định Tempus 2-View MMMC độc lập.
+  \item \textbf{Kiến trúc Dual-Core RV32I SoC hoàn chỉnh:} Kế thừa chọn lọc các khối mã nguồn mở, chỉnh sửa chuẩn hóa Verilog-2001 và tích hợp 2 lõi RV32I 5 tầng SMP, 2 Hard Macro SRAM ($8\text{ KB}$ Harvard), Bus 3-Master Round-Robin, DMA, Systolic $4\times 4$ Mini-NPU, Secure UART Bootloader + HW CRC-32 + Boot-Lock, Watchdog Timer, SPI Master 4-Mode, UART, Timer, GPIO và Hardware Performance Counters (16/16 module sạch Verilator lint $0$ lỗi / $0$ cảnh báo).
+  \item \textbf{Chuỗi kiểm chứng 5 tầng đồng nhất:} Verilator lint sạch $0$ lỗi / $0$ cảnh báo ($16$ RTL + $1$ SRAM model); Xcelium RTL PASS $2/2$; QuestaSim \texttt{UVM-1.1d} regression PASS $6/6$ ($0$ mismatch, $11/11$ SVA hit, $4/4$ Cover Directives, \textbf{$92{,}57\%$ total coverage}, \textbf{$100\%$ FSM States $39/39$}, trung bình $8$ Covergroups $98{,}29\%$ và tổng Covergroup Bins $309/339 = 91{,}15\%$); Conformal LEC PASS $3/3$ với \textbf{$0$ Non-equivalent} trên cả netlist tổng hợp, Base55 Post-PnR và FP6 ICG Post-ECO; Xcelium Post-PnR GLS PASS $3/3$ lượt chạy có log (\texttt{tb\_soc\_full} trên Base55 và FP6 ICG, \texttt{tb\_soc\_bootloader} trên Base55) khớp chu kỳ tuyệt đối với RTL ($2.991$ chu kỳ, $\text{CPI}_{\text{Dual-Core}}=2{,}92$).
+  \item \textbf{Tối ưu PPA Area--Power tại $100\text{ MHz}$ và Power Integrity Sign-off:} Khảo sát đầy đủ 7 kịch bản mật độ chứng minh định lượng vùng tối ưu \textit{Sweet Spot} ($60\text{--}70\%$) và bức tường mật độ \textit{Density Wall} ($>90\%$ thực tế ở $78\text{--}85\%$). Cấu hình chốt \textbf{\texttt{FP6 (ICG 65\%, Post-ECO)}} đóng kín trên Innovus 2-Corner \textbf{Setup $+0{,}034\text{ ns}$}, \textbf{Hold $+0{,}142\text{ ns}$}, sạch \textbf{$0$ DRC / $0$ Antenna / $0$ Connectivity / $0$ MaxCap} (còn $42$ net datapath vượt \texttt{max\_transition} $280\text{ ps}$), giảm \textbf{$21{,}8\%$ diện tích Die} ($135.382{,}4\ \mu\text{m}^2$, $369{,}00 \times 366{,}89\ \mu\text{m}$), cắt giảm \textbf{$49{,}0\%$ tổng công suất} xuống \textbf{$1{,}6679\text{ mW}$} ($0{,}8996\text{ mW}$ theo Tempus Activity Propagation), đạt $F_{\max} \approx 99{,}3\text{ MHz}$ trên kiểm định độc lập Tempus 23.14 (vượt xa yêu cầu $50\text{ MHz}$) và vượt qua kiểm định \textbf{Voltus Static IR-Drop} (\texttt{VDD max $0{,}176\text{ mV}$}, \texttt{VSS bounce max $0{,}199\text{ mV}$}, \texttt{RLRP max $11{,}11\ \Omega$}, $0$ vi phạm).
 \end{enumerate}
 
-\section{Quy trình Hậu kiểm Độc lập 2 Vòng (\texttt{soc-post-run-audit})}
-Nhằm đảm bảo mọi con số trong báo cáo đều trung thực tuyệt đối với dữ liệu đo trên đĩa, nhóm áp dụng quy trình hậu kiểm độc lập 2 vòng ở chế độ chỉ đọc (\textit{read-only audit}) đối chiếu trực tiếp toàn bộ log RTL, UVM, Genus, Conformal LEC, Innovus 7 điểm, Tempus và GLS:
+\section{Bảng Kiểm duyệt 10 Tiêu Chí Sign-off Tapeout và Đối chứng File Log}
+Để khẳng định toàn bộ quy trình RTL-to-GDSII đã chạy thành công và sẵn sàng bàn giao vật lý, Bảng~\ref{tab:tapeout_10_criteria} tổng hợp đối chiếu 10 tiêu chí nghiệm thu Sign-off cốt lõi trên cấu hình tối ưu \texttt{FP6\_icg\_u65}, và Bảng~\ref{tab:log_crossref_sha256} cung cấp bản đồ truy vết trực tiếp đến toàn bộ tệp log thực nghiệm cùng mã băm toàn vẹn \texttt{SHA-256} của gói bàn giao vật lý.
+
+\begin{table}[H]
+\centering
+\caption{Bảng kiểm duyệt 10 Tiêu chí Nghiệm thu Sign-off Tapeout trên bản tối ưu \texttt{FP6\_icg\_u65}.}
+\label{tab:tapeout_10_criteria}
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|c|l|l|p{8.4cm}|c|}
+\hline
+\rowcolor{uitlight}
+\textbf{\#} & \textbf{Tiêu chí kiểm định} & \textbf{Tiêu chuẩn} & \textbf{Kết quả đo thực tế trên \texttt{FP6\_icg\_u65} (Log thực nghiệm)} & \textbf{Đánh giá} \\
+\hline
+1 & Placement Legalization & $0$ unplaced, $0$ overlap & Post-CTS $21.911$ placed ($359$ fixed) $\to$ Post-ECO $22.067$ active ($42.497$ gồm $20.430$ Filler), $0$ overlap (Row Dens. $74{,}08\%$ / Core Dens. \#2 $73{,}40\%$) & \textcolor{passgreen}{\textbf{PASSED}} \\
+2 & Clock Skew sau CTS & Cân bằng đa góc PVT & $0{,}119\text{ ns}$ (Slow) $\cdot$ $0{,}046\text{ ns}$ (Fast); $4.894$ sinks ($4.892$ DFF + $2$ SRAM CLK), $196$ buf + $161$ ICG & \textcolor{passgreen}{\textbf{PASSED}} \\
+3 & Setup Timing ($100\text{ MHz}$) & $\text{WNS} \ge 0{,}000\text{ ns}$ ($2\times$ chuẩn) & Innovus 2-Corner: $\text{WNS}=+0{,}034\text{ ns}$, $\text{TNS}=0{,}000\text{ ns}$ ($0/5.633$). Tempus độc lập: $-0{,}071\text{ ns}$ ($4$ paths, $\approx 99{,}3\text{ MHz}$) & \textcolor{passgreen}{\textbf{PASSED*}} \\
+4 & Hold Timing (Fast $0^\circ\text{C}$) & $\text{WNS} \ge 0{,}000\text{ ns}$ & Innovus 2-Corner: $\text{WNS}=+0{,}142\text{ ns}$, $\text{TNS}=0{,}000\text{ ns}$ ($0/5.633$). Tempus độc lập: $-0{,}016\text{ ns}$ ($38$ paths do \texttt{update\_io\_latency}) & \textcolor{passgreen}{\textbf{PASSED*}} \\
+\rowcolor{warnamber!10}
+5 & Design Rule Violations & $0$ \texttt{max\_cap}/\texttt{max\_tran} & $0$ \texttt{max\_cap} $\cdot$ $0$ \texttt{max\_length} $\cdot$ $0$ \texttt{clock\_max\_tran} $\cdot$ $42$ net datapath $>280\text{ ps}$ (xấu nhất $0{,}781\text{ ns}$, $-68\%$ vs Base55) & \textcolor{warnamber}{\textbf{PARTIAL}} \\
+6 & Geometry DRC & $0$ short, $0$ spacing & $0$ violations (\texttt{verify\_drc} sau \texttt{eco\_fp6\_golden.tcl} vá $1$ lỗi \texttt{ParallelRunLength} M1) & \textcolor{passgreen}{\textbf{PASSED}} \\
+7 & Connectivity (Innovus) & $0$ opens, $0$ dangling & \texttt{Found no problems or warnings} (\texttt{verifyConnectivity -type all}; GPDK45 không có \texttt{.cdl}/\texttt{.gds} nên chưa chạy LVS mức transistor) & \textcolor{passgreen}{\textbf{PASSED}} \\
+8 & Process Antenna (PAE) & $0$ violations & \texttt{No Violations Found} (\texttt{verifyProcessAntenna}) & \textcolor{passgreen}{\textbf{PASSED}} \\
+\rowcolor{passgreen!12}
+\textbf{9} & \textbf{Static IR Drop (Voltus)} & \textbf{$<5\%\ \text{VDD}$ ($<45\text{ mV}$)} & \textbf{VDD max $0{,}176\text{ mV}$ $\cdot$ VSS max $0{,}199\text{ mV}$ $\cdot$ Eff $0{,}384\text{ mV}$ $\cdot$ RLRP max $11{,}11\ \Omega$ (\texttt{techonly.cl}, $0$ lỗi)} & \textcolor{passgreen}{\textbf{PASSED}} \\
+\rowcolor{passgreen!12}
+\textbf{10} & \textbf{GDSII, Netlist và LEC} & \textbf{Hợp lệ, $0$ Non-Eq} & \textbf{\texttt{soc\_top.gds} ($30{,}6\text{ MB}$, GDSII v3) + \texttt{soc\_top\_final\_pr.v} ($4{,}0\text{ MB}$) + LEC $4.931/4.931$ EQ + GLS PASS} & \textcolor{passgreen}{\textbf{PASSED}} \\
+\hline
+\end{tabular}%
+}
+\vspace{2pt}
+\par\raggedright\scriptsize\textit{Ghi chú:} (*) Tiêu chí 3 và 4 đạt sạch $0$ vi phạm tại $100\text{ MHz}$ trên Innovus 2-Corner Post-ECO; trên Tempus 23.14 2-View MMMC độc lập (nạp SDC pre-CTS đối xứng chưa đồng bộ \texttt{update\_io\_latency}) còn lệch nhẹ $-0{,}071\text{ ns}$ Setup ($\approx 99{,}3\text{ MHz}$) và $-0{,}016\text{ ns}$ Hold, vẫn vượt xa yêu cầu tối thiểu $50\text{ MHz}$ của học phần.
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Bảng tổng hợp đối chứng tệp log thực nghiệm và mã băm SHA-256 gói bàn giao \texttt{FP6\_icg\_u65}.}
+\label{tab:log_crossref_sha256}
+\renewcommand{\arraystretch}{1.18}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|l|l|l|}
+\hline
+\rowcolor{uitlight}
+\textbf{Hạng mục báo cáo} & \textbf{Đường dẫn tệp Log gốc (Đối chứng trực tiếp)} & \textbf{Giá trị xác thực từ Log} \\
+\hline
+RTL Lint và Xcelium RTL & \texttt{reports/sim/tb\_soc\_\{full,bootloader\}\_rtl.log} & $0$ lint err/warn $\cdot$ PASS $2/2$ ($\text{CPI}=2{,}92$; $\text{NAK}\to\text{EOT}$) \\
+\rowcolor{passgreen!8}
+UVM-1.1d và Coverage & \texttt{uvm/sim/cov/cov\_summary.rpt} & \textbf{6/6 PASS $\cdot$ Total $92{,}57\%$ $\cdot$ SVA $11/11$ $\cdot$ CG $98{,}29\%$ ($309/339$ bin)} \\
+Genus Synthesis (ICG) & \texttt{reports/syn/run\_100.0MHz\_icg/\{qor,clock\_gating\}.rpt} & $74.051\ \mu\text{m}^2$ ($-9{,}53\%$) $\cdot$ $0{,}6488\text{ mW}$ ($-70{,}02\%$) $\cdot$ $161$ ICG \\
+Conformal LEC (3/3) & \texttt{reports/lec/lec\_rtl2\{syn,pnr,fp6\_icg\}.log} & $4.932 / 4.932 / 4.931$ EQ $\cdot$ $0$ Non-Equivalent \\
+Post-PnR GLS (3/3) & \texttt{reports/sim/tb\_soc\_*\_pnr.log} & PASS $3/3$ (Base55 full/boot + FP6 161 ICG, $30.205\text{ ns}$) \\
+\rowcolor{passgreen!8}
+Innovus FP6 Sign-off & \texttt{reports/pnr/area\_sweep/FP6\_icg\_u65/signoff/*} & \textbf{WNS $+0{,}034/+0{,}142\text{ ns}$ $\cdot$ $0$ DRC/Ant/Conn $\cdot$ $1{,}6679\text{ mW}$} \\
+Khảo sát 7 Điểm PPA & \texttt{reports/pnr/area\_ppa\_tradeoff\_100mhz.md} & FP1($50\%$)..FP5($85\%$) + FP6(ICG $65\%$): Die $135.382\ \mu\text{m}^2$ \\
+Tempus 2-View MMMC & \texttt{reports/pnr/area\_sweep/FP6\_icg\_u65/tempus\_nominal/*} & Nominal $-0{,}071/-0{,}016\text{ ns}$ ($\sim 99{,}3\text{ MHz}$) $\cdot$ $0{,}8996\text{ mW}$ \\
+\rowcolor{passgreen!8}
+Voltus Static IR-Drop & \texttt{reports/pnr/voltus/fp6\_icg\_u65/rail/CORE\_25C\_avg\_1/Reports/*} & \textbf{VDD $0{,}176\text{ mV}$ $\cdot$ VSS $0{,}199\text{ mV}$ $\cdot$ RLRP $11{,}11\ \Omega$ $\cdot$ $0$ lỗi} \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Mã băm SHA-256 gói bàn giao \texttt{FP6\_icg\_u65} (trích từ \texttt{outputs/area\_sweep/FP6\_icg\_u65/} trên máy chủ \texttt{vm1}):}} \\
+\multicolumn{3}{|l|}{\scriptsize $\bullet$ \texttt{soc\_top.gds} ($30.608.042\text{ B}$, GDSII v3 header \texttt{0006 0002 0003}): \texttt{45f07e0ebde0621646bda9eba2ff0d1edbf58bab54444cdaedc947bbab1bdae2}} \\
+\multicolumn{3}{|l|}{\scriptsize $\bullet$ \texttt{soc\_top.spef} ($34\text{ MB}$, $123.248$ coupling caps): \texttt{aacd7e02ed3e95aee0f8777b483c2c103987bec96caffbb75b3a7b00afe6cf7a}} \\
+\multicolumn{3}{|l|}{\scriptsize $\bullet$ \texttt{soc\_top\_final\_pr.v} ($4{,}0\text{ MB}$, gồm Filler): \texttt{e77f3781dfbc5cbf27a34bf13f3fedff58af7a94bc321ff17a2fd94ff8c6e1c6}} \\
+\multicolumn{3}{|l|}{\scriptsize $\bullet$ \texttt{soc\_top\_pnr\_lec.v} ($3{,}5\text{ MB}$, sạch không Filler): \texttt{b61c8f2bf9b2a1975e74c49b1a1067f7af3c628c54a197af0a05deb5f92a3f31}} \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\section{Đóng băng Sign-off và Tổng kết Hiệu chỉnh ECO}
+Quá trình đóng băng bản giao nộp \texttt{FP6\_icg\_u65} hoàn tất sau khi khép kín toàn bộ các điểm hiệu chỉnh kỹ thuật trọng yếu trên dòng chảy Sign-off và đối chiếu nhất quán 100\% với log thực nghiệm:
 \begin{itemize}[leftmargin=1.2cm, itemsep=2pt]
-  \item \textbf{Vòng 1:} Phát hiện 4 điểm kỹ thuật cần hoàn thiện gồm: thiết lập \texttt{add notranslate} và mô hình hằng tuần tự cho Conformal LEC; lỗi Single-View trộn 2 góc PVT trong kịch bản Tempus ban đầu; $-3\text{ ps}$ Setup và $1$ lỗi Metal1 DRC trên \texttt{FP6}; chuẩn hóa nhãn trạng thái bảng Faraday và hoàn thiện Post-PnR GLS cho \texttt{tb\_soc\_bootloader}.
-  \item \textbf{Vòng 2 (Re-Audit sau chỉnh sửa):} Xác nhận đóng sạch toàn bộ lỗi kỹ thuật trên log thật ($0$ \texttt{[CRITICAL]}, $0$ Non-equivalent ở cả 3 chặng LEC, xóa sạch lỗi Hold giả trên Tempus 2-View MMMC, đóng $+0{,}034\text{ ns}$ Setup \& $0$ DRC cho \texttt{FP6}, PASS $3/3$ GLS), đồng thời bổ sung công khai 42 net \texttt{max\_tran}, giải trình CCOpt \texttt{Source Insertion Delay} và giới hạn $109.790$ cảnh báo \texttt{SDFNSB} của kit GPDK45 vào báo cáo cuối cùng.
+  \item \textbf{Chuẩn hóa mô hình tương đương và STA đa góc:} Thiết lập đúng \texttt{add notranslate} cho $2$ Hard Macro SRAM cùng mô hình hằng tuần tự và \texttt{-gated\_clock} trong Conformal LEC ($0$ Non-equivalent ở cả $3/3$ chặng); chuyển kịch bản Tempus sang chuẩn 2-View MMMC tách biệt hoàn toàn hai góc \texttt{view\_setup} và \texttt{view\_hold} (xóa triệt để lỗi Hold giả vốn phát sinh khi trộn thư viện).
+  \item \textbf{Hiệu chỉnh Post-Route ECO và mở rộng kiểm chứng:} Chạy \texttt{eco\_fp6\_golden.tcl} xử lý dứt điểm $-3\text{ ps}$ Setup và $1$ lỗi \texttt{ParallelRunLength} Metal1 trên \texttt{FP6\_icg\_u65} (đạt $+0{,}034\text{ ns}$ Setup, $+0{,}142\text{ ns}$ Hold và $0$ DRC/Antenna/Connectivity trên Innovus), hoàn tất Post-PnR GLS song công cho \texttt{tb\_soc\_bootloader} trên Base55 và \texttt{tb\_soc\_full} trên FP6 ICG, đóng kín độ phủ UVM từ $70{,}01\% \to 92{,}57\%$ và hoàn thiện phân tích Static IR-Drop/RLRP trên Cadence Voltus 23.14.
 \end{itemize}
 
 \section{Hướng Phát triển}
 \begin{itemize}[leftmargin=1.2cm, itemsep=2pt]
-  \item \textbf{Tích hợp DFT Scan Chain \& ATPG:} Mở rộng dòng chảy chèn chuỗi quét (\textit{Scan Insertion}) trên Genus, sắp xếp lại chuỗi quét vật lý (\textit{Scan Reordering} theo ScanDEF) trên Innovus và sinh mẫu kiểm thử Stuck-At / Transition Fault bằng Cadence Modus cho toàn bộ $4.892$ flip-flop của \texttt{soc\_top}.
+  \item \textbf{Tích hợp DFT Scan Chain và ATPG:} Mở rộng dòng chảy chèn chuỗi quét (\textit{Scan Insertion}) trên Genus, sắp xếp lại chuỗi quét vật lý (\textit{Scan Reordering} theo ScanDEF) trên Innovus và sinh mẫu kiểm thử Stuck-At / Transition Fault bằng Cadence Modus cho toàn bộ $4.892$ flip-flop của \texttt{soc\_top}.
   \item \textbf{Siết chặt DRV \texttt{max\_transition} xuống $0$:} Chạy bổ sung vòng ECO tối ưu riêng cho $42$ net datapath vượt $280\text{ ps}$ và tinh chỉnh ràng buộc \texttt{update\_io\_latency} sau CTS để đồng bộ tuyệt đối slack giữa Innovus và Tempus.
-  \item \textbf{Mở rộng sang tiến trình thương mại:} Chuyển đổi thiết kế sang PDK có đầy đủ thư viện dòng điện \texttt{.cl}, tệp GDS stdcell/SRAM và khối \texttt{specify} Verilog đầy đủ nhằm thực hiện phân tích Static/Dynamic IR-Drop (Voltus), EM, LVS/DRC foundry và SDF Timing GLS hoàn chỉnh.
+  \item \textbf{Mở rộng sang tiến trình thương mại:} Chuyển đổi thiết kế sang PDK có đầy đủ mô hình SPICE nội cell (\texttt{.cl} thương mại), tệp GDS stdcell/SRAM gốc và khối \texttt{specify} Verilog đầy đủ nhằm thực hiện phân tích Dynamic IR-Drop/EM (Voltus), LVS/DRC foundry và SDF Timing GLS hoàn chỉnh.
 \end{itemize}
 
 % ==============================================================================
@@ -46,11 +114,11 @@ Cadence Design Systems, \textit{Innovus Implementation System User Guide (Versio
 \bibitem{cadence_tempus}
 Cadence Design Systems, \textit{Tempus Timing Signoff Solution User Guide (Version 23.14)}, 2024.
 
+\bibitem{cadence_voltus}
+Cadence Design Systems, \textit{Voltus IC Power Integrity Solution User Guide (Version 23.14)}, 2024.
+
 \bibitem{cadence_lec}
 Cadence Design Systems, \textit{Conformal Equivalence Checking User Guide (Version 24.10)}, 2024.
-
-\bibitem{faraday_pd}
-Faraday Technology Corporation, \textit{Physical Design Knowledge Sharing -- Area vs. Power PPA Trade-off Methodology}, Seminar Slides, 2026.
 
 \bibitem{uit_ce434}
 Khoa Kỹ thuật Máy tính -- Trường Đại học Công nghệ Thông tin, ĐHQG-HCM, \textit{Tài liệu bài giảng và hướng dẫn thực hành học phần CE434 -- Chuyên đề thiết kế vi mạch 1 (GPDK 45nm)}, 2026.

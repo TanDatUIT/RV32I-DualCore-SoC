@@ -1,5 +1,5 @@
 QuestaSim-64 vcover 2021.2_1 Coverage Utility 2021.05 May 15 2021
-Start time: 09:03:53 on Nov 25,2026
+Start time: 15:19:12 on Nov 27,2026
 vcover report -assert -details cov/merged.ucdb 
 Coverage Report by instance with details
 
@@ -9,44 +9,44 @@ Coverage Report by instance with details
 =================================================================================
 
 Assertion Coverage:
-    Assertions                      11        10         1    90.90%
+    Assertions                      11        11         0   100.00%
 --------------------------------------------------------------------
 Name                 File(Line)                   Failure      Pass 
                                                   Count        Count
 --------------------------------------------------------------------
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_boot_lock_sticky
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(79)
-                                                        0          5
+                                                        0          6
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_boot_lock_no_isram_we
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(87)
-                                                        0          0
+                                                        0          1
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_boot_lock_immutability
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(96)
-                                                        0          4
+                                                        0          5
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_wdt_one_cycle_pulse_and_park_core1
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(112)
-                                                        0          4
+                                                        0          5
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_wdt_pulse_max_one_cycle
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(119)
-                                                        0          4
+                                                        0          5
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_dmem0_handshake_stability
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(140)
-                                                        0          5
+                                                        0          6
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_dmem1_handshake_stability
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(153)
-                                                        0          4
+                                                        0          5
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_dmem_dma_handshake_stability
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(166)
-                                                        0          4
+                                                        0          5
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_soft_rst_suppress_orphan_ready
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(175)
-                                                        0          5
+                                                        0          6
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_core1_reset_isolation
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(185)
-                                                        0          5
+                                                        0          6
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_rr_zero_starvation
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(238)
-                                                        0          5
+                                                        0          6
 
 
 ASSERTION RESULTS:
@@ -56,39 +56,39 @@ Name                 File(Line)                   Failure      Pass
 --------------------------------------------------------------------
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_boot_lock_sticky
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(79)
-                                                        0          5
+                                                        0          6
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_boot_lock_no_isram_we
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(87)
-                                                        0          0
+                                                        0          1
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_boot_lock_immutability
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(96)
-                                                        0          4
+                                                        0          5
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_wdt_one_cycle_pulse_and_park_core1
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(112)
-                                                        0          4
+                                                        0          5
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_wdt_pulse_max_one_cycle
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(119)
-                                                        0          4
+                                                        0          5
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_dmem0_handshake_stability
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(140)
-                                                        0          5
+                                                        0          6
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_dmem1_handshake_stability
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(153)
-                                                        0          4
+                                                        0          5
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_dmem_dma_handshake_stability
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(166)
-                                                        0          4
+                                                        0          5
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_soft_rst_suppress_orphan_ready
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(175)
-                                                        0          5
+                                                        0          6
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_core1_reset_isolation
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(185)
-                                                        0          5
+                                                        0          6
 /tb_soc_uvm_top/u_soc_top/u_soc_sva/ast_rr_zero_starvation
                      /home/s23520244/RV32I/uvm/sva/soc_sva.sv(238)
-                                                        0          5
+                                                        0          6
 
-Total Coverage By Instance (filtered view): 90.90%
+Total Coverage By Instance (filtered view): 100.00%
 
-End time: 09:03:53 on Nov 25,2026, Elapsed time: 0:00:00
+End time: 15:19:12 on Nov 27,2026, Elapsed time: 0:00:00
 Errors: 0, Warnings: 0

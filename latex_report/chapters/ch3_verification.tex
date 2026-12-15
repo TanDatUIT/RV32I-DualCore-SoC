@@ -1,50 +1,298 @@
 % ==============================================================================
-% CHƯƠNG 3: KIỂM CHỨNG CHỨC NĂNG ĐA TẦNG VÀ TƯƠNG ĐƯƠNG HÌNH THỨC
+% CHƯƠNG 3: KIỂM CHỨNG CHỨC NĂNG ĐA TẦNG, LUỒNG DỮ LIỆU TEST VÀ FORMAL LEC
 % ==============================================================================
-\chapter{KIỂM CHỨNG CHỨC NĂNG ĐA TẦNG VÀ TƯƠNG ĐƯƠNG HÌNH THỨC}
+\chapter{KIỂM CHỨNG CHỨC NĂNG ĐA TẦNG, LUỒNG DỮ LIỆU TEST VÀ TƯƠNG ĐƯƠNG HÌNH THỨC}
 
-Trước khi đưa thiết kế vào tổng hợp và bố cục vật lý, toàn bộ RTL của \texttt{soc\_top} được đóng băng sau khi vượt qua đầy đủ 5 tầng kiểm chứng với log thực nghiệm lưu trữ độc lập trên đĩa.
+Trước khi đóng băng RTL chuyển sang tổng hợp logic và thiết kế vật lý, toàn bộ hệ thống \texttt{soc\_top} được kiểm chứng chặt chẽ theo kiến trúc đa tầng kết hợp kiểm tra tĩnh RTL (Verilator lint), kiểm thử hướng đích tự kiểm tra mức hệ thống (Xcelium RTL), kiểm chứng hướng đối tượng UVM-1.1d kèm khẳng định giao thức SVA (QuestaSim), kiểm tra tương đương hình thức Formal LEC (Conformal) và mô phỏng mức cổng sau PnR (Post-PnR GLS).
 
-\section{Lint RTL và Mô phỏng mức RTL trên Cadence Xcelium 24.03}
-\begin{itemize}[leftmargin=1.2cm, itemsep=3pt]
-  \item \textbf{Verilator 5.029 Lint:} Chạy \texttt{./lint.sh} trên cả 18 module RTL và 2 testbench đạt \textbf{$0$ errors, $0$ warnings}.
-  \item \textbf{Phát hiện và sửa lỗi phần cứng thật qua Xcelium:} Trong lượt chạy đầu tiên của \texttt{tb\_soc\_bootloader}, khung truyền UART 8N1 gửi chuỗi liên tiếp \texttt{"OK!"} bị biến dạng ký tự thứ hai do trạng thái \texttt{LP\_TX\_DATA} trong \texttt{rtl/periph/soc\_uart.v} chuyển sớm sang \texttt{LP\_TX\_STOP} tại \texttt{reg\_tx\_bit == 4'd8}, làm mất $1$ bit-time của Stop bit. Sau khi sửa thành \texttt{reg\_tx\_bit == 4'd9}, khung truyền đạt chuẩn tuyệt đối 10 bit-time (1 Start + 8 Data + 1 Stop) và vượt qua đồng loạt Xcelium RTL, 5-run UVM và Post-PnR GLS.
-  \item \textbf{Kết quả Xcelium 24.03 RTL (PASS 2/2):}
-    \begin{enumerate}[itemsep=2pt]
-      \item \texttt{tb\_soc\_full} (\texttt{reports/sim/tb\_soc\_full\_rtl.log}): Đạt \textbf{PASS $100\%$} ($0$ lỗi) -- Stage~1 hoàn tất tại chu kỳ $2.809$, Watchdog kích hoạt tại chu kỳ $2.890$, Stage~2 xác minh reboot thành công tại chu kỳ $2.991$ ($30.205\text{ ns}$). Bộ đếm hiệu năng phần cứng ghi nhận \texttt{MCYCLE = 2753}, \texttt{MINSTRET0 = 696}, \texttt{MINSTRET1 = 246}, \texttt{TOTAL = 942}, tương đương \textbf{$\text{CPI}_{\text{Dual-Core}} = 2{,}92$} (\texttt{CPI x100 = 292}).
-      \item \texttt{tb\_soc\_bootloader} (\texttt{reports/sim/tb\_soc\_bootloader\_rtl.log}): Đạt \textbf{PASS $100\%$} sau $483.555\text{ ns}$ -- Phase~A gửi ảnh ứng dụng $26$ word kèm CRC-32 lỗi (\texttt{0xb6b94a21}) bị từ chối bằng \texttt{NAK (0x15)} và không thay đổi \texttt{GPIO}; Phase~B gửi CRC-32 hợp lệ (\texttt{0xb6b94a20}) nhận \texttt{EOT (0x04)}, kích hoạt \texttt{BOOT\_LOCK=1}, xuất \texttt{GPIO = 0xCAFE} và truyền \texttt{UART = "OK!"}.
-    \end{enumerate}
+\section{Chiến lược Kiểm chứng và Các Chuẩn Kiểm thử Áp dụng}
+
+Thay vì chỉ nhìn dạng sóng thủ công, nhóm xây dựng khung kiểm chứng chức năng (Design Verification -- DV) phân tầng rõ ràng với phạm vi và giới hạn minh bạch như sau:
+\begin{enumerate}[leftmargin=1.15cm, itemsep=2.5pt]
+  \item \textbf{Kiểm tra tĩnh RTL (Verilator 5.029):} Chạy \texttt{./lint.sh} ở chế độ tĩnh thuần túy (\texttt{--lint-only -Wall --sv --no-timing}) trên toàn bộ $16$ tập tin RTL tổng hợp (\texttt{rtl/filelist\_soc.f}) và $1$ mô hình hành vi SRAM (\texttt{sim/sram\_2k\_macro.v}, tổng $17$ module đầu vào lint), đảm bảo \textbf{$0$ errors, $0$ warnings}.
+  \item \textbf{Chuẩn UVM-1.1d (IEEE 1800.2) và SVA (IEEE 1800) trong thư mục \texttt{uvm/}:} Tổ chức gồm $36$ tập tin SystemVerilog trong $12$ thư mục con, chạy thực tế $6$ lượt regression trên \textbf{QuestaSim-64 2021.2\_1}. Kiến trúc kết hợp cả hai lớp kích thích: \textit{kiểm chứng thụ động điều khiển bằng firmware} (\texttt{soc\_full\_selfcheck\_test}, \texttt{soc\_cov\_closure\_test}) và \textit{kích thích ngẫu nhiên có ràng buộc} (\textit{constrained-random} trên \texttt{soc\_bootloader\_test} và $3$ seed của \texttt{soc\_random\_stress\_test}). Môi trường gồm \textit{Virtual Interface} hai tầng (\texttt{soc\_pin\_if.sv} và \texttt{soc\_tap\_if.sv}), \textbf{4 Agents} (UART/Boot, GPIO, SPI, Passive Tap), \textbf{Scoreboard tích hợp 5 Golden Reference Models}, \textbf{8 Functional Covergroups} (trung bình $98{,}29\%$, tổng $309/339$ bin $= 91{,}15\%$), \textbf{4 Cover Directives}, \textbf{11 khẳng định SVA} (\texttt{bind soc\_sva}) và đo \textbf{RTL Code Coverage} (\texttt{+cover=bcesft+soc\_top.}) cô lập đúng phạm vi DUT \texttt{soc\_top}.
+  \item \textbf{Kiểm thử hướng đích tự kiểm tra (\textit{Directed Self-Checking Firmware} trong \texttt{sim/}):} Nhóm tự viết và biên dịch $4$ chương trình firmware (\texttt{soc\_full\_test.hex}, \texttt{bootloader.hex}, \texttt{app\_update.hex}, \texttt{soc\_cov\_closure.hex}) bám theo đặc tả tập lệnh RV32I cơ bản (không sử dụng bộ kiểm định bên ngoài như \texttt{riscv-tests} hay \texttt{riscv-dv}) để chạy trên \textbf{Cadence Xcelium 24.03} qua \texttt{tb\_soc\_full.v} và \texttt{tb\_soc\_bootloader.v}.
+  \item \textbf{Chuẩn vector và kiểm chứng sau tổng hợp/PnR:} Đối chiếu trực tiếp vector chuẩn \textbf{IEEE 802.3 CRC-32} (chuỗi \texttt{"123456789"} bắt buộc cho ra \texttt{0xCBF43926}), khung truyền nối tiếp \textbf{UART 8N1} ($10$ bit-time ở $115200\text{ bps}$), giao thức \textbf{SPI 4 chế độ} \texttt{(CPOL, CPHA)}, đồng thời chứng minh tương đương hình thức bằng \textbf{Cadence Conformal LEC 24.10} ($3/3$ chặng) và mô phỏng mức cổng \textbf{Post-PnR GLS} ($3/3$ lượt chạy có log).
+\end{enumerate}
+
+\section{Luồng Dữ liệu Kiểm thử Toàn trình và Kiến trúc Testbench UVM}
+
+Để bảo đảm mọi đường tín hiệu từ chân I/O đến lõi CPU, SRAM, DMA, Mini-NPU và ngoại vi đều được kích hoạt thực chất, hệ thống kiểm chứng vận hành theo \textbf{hai luồng dữ liệu kiểm thử khép kín} minh họa tại Hình~\ref{fig:test_dataflow}:
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw=black!85, fill=gray!6, thick, rounded corners=2pt, minimum width=2.75cm, minimum height=1.15cm, align=center, inner sep=4pt},
+  chk/.style={draw=passgreen!85!black, fill=passgreen!10, thick, rounded corners=2pt, minimum width=2.75cm, minimum height=1.15cm, align=center, inner sep=4pt},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!85}
+]
+  % Row 1: Flow A - Bootloader
+  \node[box] (a1) at (0, 0) {\textbf{Host / UVM UART}\\Gửi \texttt{0x7F}, \texttt{app.hex}\\+ CRC sai / đúng};
+  \node[box, right=0.55cm of a1] (a2) {\textbf{soc\_uart (RX)}\\Giải mã 8N1\\$\to$ \texttt{CPU0} đọc};
+  \node[box, right=0.55cm of a2] (a3) {\textbf{soc\_bus $\to$ I-SRAM}\\Ghi App \texttt{0x0200+}\\+ tính \textbf{HW CRC-32}};
+  \node[box, right=0.55cm of a3] (a4) {\textbf{Kiểm tra CRC}\\Sai $\to$ \texttt{NAK 0x15}\\Đúng $\to$ \texttt{EOT}, Lock};
+  \node[chk, right=0.55cm of a4] (a5) {\textbf{Chạy App và PASS}\\\texttt{GPIO=0xCAFE}\\\texttt{UART="OK!"}};
+  \node[font=\footnotesize\bfseries, anchor=south west] at ([yshift=0.14cm]a1.north west) {Luồng A -- Secure UART Bootloader (\texttt{tb\_soc\_bootloader} / \texttt{soc\_bootloader\_test}):};
+  \draw[arr] (a1) -- (a2);
+  \draw[arr] (a2) -- (a3);
+  \draw[arr] (a3) -- (a4);
+  \draw[arr] (a4) -- (a5);
+
+  % Row 2: Flow B - Full Dual-Core + DMA + Mini-NPU + WDT
+  \node[box, below=1.05cm of a1] (b1) {\textbf{I-SRAM + CPU0}\\Nạp \texttt{full\_test.hex}\\Test ISA và D-SRAM};
+  \node[box, right=0.55cm of b1] (b2) {\textbf{DMA (Master 2)}\\Đọc ma trận D-SRAM\\$\to$ \texttt{A\_PACK/B\_PACK}};
+  \node[box, right=0.55cm of b2] (b3) {\textbf{Mini-NPU 4$\times$4}\\16 PE Systolic\\ReLU/Shift/INT8};
+  \node[box, right=0.55cm of b3] (b4) {\textbf{CPU0 $\parallel$ CPU1}\\Spinlock, Mailbox\\SPI, CRC, BootLock};
+  \node[chk, right=0.55cm of b4] (b5) {\textbf{Stage 1 $\to$ WDT $\to$ 2}\\\texttt{0xA55A} $\to$ \texttt{wdt\_rst}\\\texttt{0xBEEF}, CPI=2,92};
+  \node[font=\footnotesize\bfseries, anchor=south west] at ([yshift=0.14cm]b1.north west) {Luồng B -- Dual-Core SMP, DMA, Mini-NPU và Watchdog (\texttt{tb\_soc\_full} / \texttt{soc\_full\_selfcheck\_test}):};
+  \draw[arr] (b1) -- (b2);
+  \draw[arr] (b2) -- (b3);
+  \draw[arr] (b3) -- (b4);
+  \draw[arr] (b4) -- (b5);
+\end{tikzpicture}%
+}
+\caption{Hai luồng dữ liệu kiểm thử toàn trình (End-to-End Test Data Flows) xuyên suốt các khối chức năng của \texttt{soc\_top}.}
+\label{fig:test_dataflow}
+\end{figure}
+
+\paragraph{Phân tích Hình~\ref{fig:test_dataflow}:}
+\begin{itemize}[leftmargin=1.15cm, itemsep=2.5pt]
+  \item \textbf{Luồng A (Secure UART Bootloader -- \texttt{tb\_soc\_bootloader} và \texttt{soc\_bootloader\_test}):} Host truyền byte đồng bộ \texttt{0x7F} qua \texttt{i\_uart\_rxd} $\to$ \texttt{soc\_uart} $\to$ \texttt{CPU0} đang chạy \texttt{bootloader.hex} trả về \texttt{'y'} $\to$ Host truyền độ dài và $26$ word mã máy của \texttt{app\_update.hex} $\to$ \texttt{CPU0} đồng thời ghi vào App I-SRAM (\texttt{0x0000\_0200+}) và đẩy qua \texttt{soc\_crc32}. Ở pha test âm, Host cố tình bơm nhiễu trước đồng bộ và CRC sai $1$-bit / nhiều-bit để xác minh bootloader phản hồi \texttt{NAK (0x15)}, giữ \texttt{BOOT\_LOCK=0} và từ chối nhảy sang ứng dụng. Ở pha test dương, Host gửi CRC đúng (\texttt{0xb6b94a20}) $\to$ bootloader trả \texttt{EOT (0x04)}, chốt cứng \texttt{BOOT\_LOCK=1} khóa vùng \texttt{0x0000}--\texttt{0x01FF}, nhảy sang \texttt{0x0000\_0200}; ứng dụng thực thi xuất \texttt{o\_gpio\_out = 0xCAFE} và truyền chuỗi \texttt{"OK!"} qua \texttt{o\_uart\_txd}.
+  \item \textbf{Luồng B (Tự kiểm tra toàn hệ thống -- \texttt{tb\_soc\_full} và \texttt{soc\_cov\_closure\_test}):} Firmware nạp sẵn vào I-SRAM qua backdoor \texttt{\$readmemh}. \texttt{CPU0} lần lượt kiểm tra tập lệnh RV32I, ghi/đọc byte--halfword--word RMW trên D-SRAM, nạp ma trận $A, B$ ($4\times 4$ INT8) vào D-SRAM rồi cấu hình \texttt{soc\_dma}. \texttt{DMA} chiếm quyền bus (Master ID~2) truyền thẳng dữ liệu sang \texttt{A\_PACK/B\_PACK} của \texttt{accel\_wrapper}; mảng Systolic tính $C = A \times B$ qua tầng hậu xử lý ReLU/Shift/Clamp. Song song đó, \texttt{CPU0} đánh thức \texttt{CPU1} chạy tranh chấp \texttt{SPINLOCK} và trao đổi \texttt{MAILBOX}, kiểm tra Timer, SPI 4-mode loopback (\texttt{spi\_miso = spi\_mosi}), HW CRC-32 (\texttt{0xCBF43926}), thử ghi trái phép vào vùng boot sau khi khóa \texttt{BOOT\_LOCK=1} (xác nhận bị chặn), xuất chữ ký \textbf{Stage~1 (\texttt{0xA55A})}, để Watchdog tràn phát xung \texttt{o\_wdt\_rst} 1 chu kỳ reboot sạch hệ thống và hoàn tất \textbf{Stage~2 (\texttt{0xBEEF})} kèm bộ đếm hiệu năng \texttt{MCYCLE/MINSTRET0/1}.
 \end{itemize}
 
-\section{Kiểm chứng UVM-1.1d kết hợp SVA trên QuestaSim 2021.2\_1}
-Hệ thống kiểm chứng white-box/black-box được triển khai bằng thư viện \textbf{UVM-1.1d} tích hợp sẵn trên \textbf{QuestaSim 2021.2\_1} (\texttt{QUESTA\_UVM-1.2.3}) gồm bộ mô hình tham chiếu (Scoreboard cho CRC-32, Mini-NPU, SMP/SysCtrl, SPI, Bootloader), 8 nhóm Functional Covergroup ($339$ bin) và 11 khẳng định giao thức SVA (\texttt{uvm/sva/soc\_sva.sv}).
+Bảng~\ref{tab:uvm_arch} mô tả kiến trúc phân lớp của bộ testbench UVM-1.1d ($36$ tập tin SystemVerilog trong $12$ thư mục con dưới \texttt{uvm/}), và Hình~\ref{fig:uvm_arch_compile} cung cấp bằng chứng trực tiếp cây mã nguồn cùng log biên dịch \texttt{vlog}/\texttt{vopt} sạch $0$ lỗi, $0$ cảnh báo trên QuestaSim-64 2021.2\_1.
 
 \begin{table}[H]
 \centering
-\caption{Kết quả hồi quy 5 lượt chạy UVM-1.1d trên QuestaSim 2021.2\_1 và độ phủ gộp.}
-\label{tab:uvm_results}
+\caption{Kiến trúc các thành phần trong môi trường kiểm chứng UVM-1.1d (\texttt{uvm/}) trên QuestaSim 2021.2\_1.}
+\label{tab:uvm_arch}
 \small
-\renewcommand{\arraystretch}{1.2}
-\begin{tabularx}{\linewidth}{|l|c|c|X|}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{|>{\bfseries\raggedright\arraybackslash}p{3.1cm}|>{\raggedright\arraybackslash}p{3.6cm}|X|}
 \hline
 \rowcolor{uitlight}
-\textbf{Kịch bản kiểm thử (Test)} & \textbf{Seed} & \textbf{Trạng thái} & \textbf{Kết quả Scoreboard \& Số liệu thực đo} \\
+Thành phần UVM & Tập tin nguồn (\texttt{uvm/}) & Vai trò kích thích, giám sát và kiểm tra tự động \\
 \hline
-\texttt{soc\_full\_selfcheck\_test} & 101 & \textcolor{passgreen}{\textbf{PASS}} & $2.991$ chu kỳ (\texttt{MCYCLE=2753}, \texttt{TOTAL=942}); kiểm tra CRC32=1, NPU=20, SMP=136, SPI=4, BootViol=1, WDT=1; \textbf{0 mismatch}. \\
-\texttt{soc\_bootloader\_test} & 202 & \textcolor{passgreen}{\textbf{PASS}} & Bơm nhiễu trước sync + CRC sai 1-bit/nhiều-bit (\texttt{NAK}) + nạp hợp lệ (\texttt{EOT}, \texttt{0xCAFE}, \texttt{"OK!"}, \texttt{BOOT\_LOCK=1}); \textbf{0 mismatch}. \\
-\texttt{soc\_random\_stress\_test} & 301, 302, 303 & \textcolor{passgreen}{\textbf{PASS (3/3)}} & Nạp ngẫu nhiên kích thước ứng dụng $N \in [2..43]$, timeout đồng bộ (chu kỳ $61.306$), chạy full Dual-Core + GPIO ngẫu nhiên; \textbf{0 mismatch}. \\
+Pin và Tap Interface & \texttt{if/soc\_pin\_if.sv}, \texttt{if/soc\_tap\_if.sv} & Tách lớp giao tiếp chân chip bên ngoài (UART, GPIO, SPI, \texttt{o\_wdt\_rst}, backdoor nạp I-SRAM) và giao tiếp giám sát trắng thụ động nội bộ \texttt{u\_soc\_top}. \\
 \hline
-\multicolumn{4}{|p{0.96\linewidth}|}{\textbf{Tổng hợp 5 lượt regression:} \texttt{0 UVM\_WARNING}, \texttt{0 UVM\_ERROR}, \texttt{0 UVM\_FATAL}, \textbf{0 Scoreboard Mismatches} ($25$ CRC-32, $80$ Mini-NPU, $544$ SMP/SysCtrl, $16$ SPI, $24$ Bootloader). \textbf{SVA Assertions:} $0$ lỗi, $10/11$ hit ($90{,}90\%$; duy nhất \texttt{ast\_boot\_lock\_no\_isram\_we} vacuous hợp thức về phần cứng do \texttt{soc\_bus} đã khóa ngay \texttt{o\_isram\_we=0} khi \texttt{boot\_prot\_hit=1}).} \\
+4 UVM Agents & \texttt{tb/agents/*} (UART, GPIO, SPI, Tap) & Phát kích thích khung UART 8N1 (kèm nhiễu và timeout), quét ngõ vào GPIO góc/ngẫu nhiên, giám sát/phản hồi SPI 4 chế độ và bắt giao dịch bus/pipeline nội bộ đẩy qua TLM. \\
 \hline
-\multicolumn{4}{|p{0.96\linewidth}|}{\textbf{Độ phủ gộp (\texttt{cov\_summary.rpt}):} Tổng hợp (filtered) = \textbf{$70{,}01\%$} | \textbf{FSM States = $94{,}87\%$} ($37/39$) | \textbf{Expressions = $77{,}47\%$} | \textbf{Toggles = $75{,}30\%$} | \textbf{FSM Transitions = $70{,}96\%$} | \textbf{Statements = $67{,}35\%$} | \textbf{Covergroups = $70{,}71\%$} (\texttt{cg\_uart\_boot} $100{,}00\%$, \texttt{cg\_security\_wdt} $83{,}33\%$, \texttt{cg\_dualcore\_smp} $81{,}66\%$, \texttt{cg\_rv32i\_hazards} $79{,}38\%$, \texttt{cg\_npu\_post} $66{,}66\%$, \texttt{cg\_sram\_rmw} $60{,}41\%$, \texttt{cg\_spi\_master} $49{,}00\%$, \texttt{cg\_dma\_bus} $45{,}27\%$).} \\
+Golden Scoreboard & \texttt{tb/env/soc\_scoreboard.sv} & Chứa 5 mô hình tham chiếu độc lập (CRC-32 IEEE 802.3, Mini-NPU $4\times 4$ + ReLU/Shift/Clamp, SMP/SysCtrl, SPI 4-mode, Secure Bootloader), tự báo \texttt{UVM\_ERROR} ngay khi lệch 1 bit. \\
+\hline
+Functional Coverage & \texttt{tb/env/soc\_coverage.sv} & 8 nhóm Covergroup ($46$ coverpoint/cross, $339$ bins) bao phủ Bootloader, RV32I hazard, Dual-SRAM RMW, Mini-NPU Post-Proc, DMA/Bus ($36$ cross bins), SPI ($40$ cross bins), Security/WDT và SMP. \\
+\hline
+SVA Protocol Checks & \texttt{sva/soc\_sva.sv} & Gắn trực tiếp bằng \texttt{bind} vào \texttt{u\_soc\_top}: $11$ assertion kiểm tra bất biến \texttt{BOOT\_LOCK}, xung WDT 1 chu kỳ, ổn định bắt tay 3 Master, chặn \textit{orphan-ready}, cách ly reset \texttt{CPU1} và trọng tài Round-Robin zero-starvation, kèm $4$ Cover Directives. \\
 \hline
 \end{tabularx}
 \end{table}
 
-\section{Kiểm tra Tương đương Hình thức (Cadence Conformal LEC 24.10)}
-Để chứng minh tuyệt đối rằng các phép tối ưu hóa của Genus (như truyền hằng số tuần tự, gộp thanh ghi trùng lặp, chèn 161 cell ICG) và quá trình đặt -- đi dây -- ECO của Innovus không làm sai lệch bất kỳ chức năng logic nào so với Golden RTL, nhóm chạy \textbf{Conformal LEC 24.10} trên cả 3 chặng quan trọng.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{uvm_arch_compile_kitty.png}
+\caption{Ảnh chụp terminal Kitty cây thư mục testbench UVM-1.1d ($36$ tập tin SystemVerilog) và log biên dịch \texttt{vlog}/\texttt{vopt} thực tế trên QuestaSim-64 2021.2\_1 ($0$ errors, $0$ warnings, nhận diện $9$ FSM trong DUT \texttt{soc\_top}).}
+\label{fig:uvm_arch_compile}
+\end{figure}
 
-Trong kịch bản \texttt{scripts/run\_lec.do}, lệnh \texttt{add notranslate module sram\_2k\_macro -both} được khai báo ngay trước khi nạp thư viện và thiết kế (chỉ định duy nhất 2 instance hard macro SRAM là blackbox hợp lệ, không dùng bất kỳ cutpoint che giấu nào), kết hợp các chỉ thị mô hình hóa chuẩn công nghiệp (\texttt{set undriven signal 0 -golden}, \texttt{set flatten model -seq\_constant -seq\_constant\_x\_to 0}, \texttt{-seq\_merge}, \texttt{-gated\_clock}, \texttt{analyze datapath}).
+\paragraph{Phân tích Hình~\ref{fig:uvm_arch_compile}:} Cửa sổ terminal cho thấy đầy đủ cấu trúc chuẩn UVM gồm $36$ tệp SystemVerilog phân bổ gọn trên $12$ thư mục con (\texttt{uvm/if}, \texttt{uvm/sva}, \texttt{uvm/tb/agents/} gồm $4$ agent \texttt{gpio}, \texttt{spi}, \texttt{sys\_tap}, \texttt{uart}, cùng \texttt{cfg}, \texttt{env}, \texttt{seq}, \texttt{tests}, \texttt{tlm}). Bốn khối log biên dịch phía dưới chứng minh quá trình xây dựng ảnh mô phỏng sạch tuyệt đối: (1) \texttt{compile\_dut.log} biên dịch đúng $17$ module RTL ($16$ tệp trong \texttt{filelist\_soc.f} + \texttt{sim/sram\_2k\_macro.v} $\to$ đỉnh \texttt{soc\_top}) với cờ \texttt{+cover=bcesft}, $0$ lỗi, $0$ cảnh báo; (2) \texttt{compile\_if\_sva.log} biên dịch \texttt{soc\_pin\_if}, \texttt{soc\_tap\_if} và \texttt{soc\_sva}; (3) \texttt{compile\_uvm.log} biên dịch gói \texttt{soc\_uvm\_pkg} dùng thư viện chuẩn \texttt{mtiUvm.uvm\_pkg (uvm-1.1d Built-in)} và đỉnh \texttt{tb\_soc\_uvm\_top}; (4) \texttt{vopt.log} chạy lệnh \texttt{vopt "+acc" "+cover=bcesft+soc\_top."} \texttt{tb\_soc\_uvm\_top -o vopt\_soc\_uvm\_top}, tối ưu $27$ design-units ($0/41$ instance bị inline), nhận diện đầy đủ \textbf{$9$ máy trạng thái FSM trên $7$ module RTL} (\texttt{soc\_bus} $\times 2$, \texttt{accel\_wrapper} $\times 1$, \texttt{soc\_uart} $\times 2$, \texttt{soc\_spi} $\times 1$, \texttt{soc\_dma} $\times 1$, \texttt{soc\_crc32} $\times 1$, \texttt{sram\_ctrl} $\times 1$) và cô lập chính xác phép đo Code Coverage vào phân cấp DUT \texttt{soc\_top} thay vì pha tạp mã testbench.
+
+\section{Thực thi Mô phỏng RTL, Hồi quy UVM-1.1d và Đóng kín Độ phủ}
+
+\paragraph{Quy trình chạy thực tế trên máy chủ EDA và tiêu chí nhận biết PASS:} Mọi bước kiểm chứng đều chạy tự động qua script trên hai máy chủ EDA (\texttt{vm1} cho Verilator/Xcelium/Conformal LEC và \texttt{vm2} cho QuestaSim UVM):
+\begin{enumerate}[leftmargin=1.15cm, itemsep=2.5pt]
+  \item \textbf{Lint RTL (Verilator 5.029):} Chạy \texttt{./lint.sh} kiểm tra tĩnh toàn bộ $16$ tệp RTL tổng hợp và mô hình hành vi \texttt{sim/sram\_2k\_macro.v} ($17$ module). \textit{Tiêu chí thành công:} \textbf{$0$ errors, $0$ warnings}.
+  \item \textbf{Mô phỏng mức RTL (Cadence Xcelium 24.03 trên \texttt{vm1}):} Chạy \texttt{./scripts/run\_sim.sh} biên dịch \texttt{filelist\_soc.f} cùng \texttt{tb\_soc\_full.v} và \texttt{tb\_soc\_bootloader.v} ($18$ unique modules / $38$ instances). Nhờ chạy thực tế, nhóm phát hiện và vá thành công lỗi mất $1$ bit-time Stop bit trong \texttt{soc\_uart.v} (sửa \texttt{reg\_tx\_bit == 4'd8} $\to$ \texttt{4'd9}). \textit{Tiêu chí thành công:} Không xuất hiện mã lỗi \texttt{0xDE**} trên GPIO, \texttt{tb\_soc\_full} in \texttt{ALL DUAL-CORE SOC TESTS PASSED 100\%!} (Stage~1 tại chu kỳ $2.809$, WDT tại $2.890$, Stage~2 tại $2.991$ / $30.205\text{ ns}$, \texttt{MCYCLE=2753}, \texttt{MINSTRET0=696}, \texttt{MINSTRET1=246}, \texttt{TOTAL=942}, $\text{CPI}_{\text{Dual-Core}}=2{,}92$); \texttt{tb\_soc\_bootloader} ($483.555\text{ ns}$) hoàn tất Phase~A (\texttt{NAK 0x15}) và Phase~B (\texttt{EOT 0x04}, \texttt{GPIO=0xCAFE}, \texttt{UART="OK!"}).
+  \item \textbf{Hồi quy UVM-1.1d và Coverage Closure (QuestaSim-64 2021.2\_1 trên \texttt{vm2}):} Đẩy mã nguồn bằng \texttt{./uvm/scripts/push\_to\_vm2.sh} và chạy \texttt{make regress} (\texttt{vlog -sv} $\to$ \texttt{vopt "+acc" "+cover=bcesft+soc\_top."} $\to$ \texttt{vsim -c -coverage} trên $6$ kịch bản $\to$ \texttt{vcover merge} và \texttt{vcover report}). Ở đợt chạy nền ban đầu ($5$ kịch bản), độ phủ tổng hợp đạt $70{,}01\%$ do hai nguyên nhân: (i) lệnh \texttt{vopt +cover=bcesft} vô tình gom cả mã testbench \texttt{soc\_uvm\_pkg} ($1.813$ nhánh lỗi \texttt{uvm\_error}/\texttt{uvm\_fatal} chỉ đạt $18{,}53\%$), và (ii) các kịch bản cơ bản chưa quét hết $4$ chế độ SPI, $36$ tổ hợp DMA/Bus, ghi hợp lệ vùng App khi \texttt{BOOT\_LOCK=1} và tranh chấp 3-Master đồng thời. Sau khi chuẩn hóa phạm vi \texttt{+cover=bcesft+soc\_top.} và bổ sung kịch bản chuyên sâu \texttt{soc\_cov\_closure\_test} (seed $401$, firmware \texttt{soc\_cov\_closure.hex} $721$ word), tổng độ phủ gộp tăng \textbf{$+22{,}56\%$ từ $70{,}01\%$ lên $92{,}57\%$}, đồng thời đóng kín \textbf{11/11 SVA Assertions}, \textbf{4/4 Cover Directives} và \textbf{39/39 FSM States ($100{,}00\%$)}.
+\end{enumerate}
+
+Bảng~\ref{tab:uvm_results} tổng hợp chi tiết kết quả đối chiếu của cả $6$ kịch bản trong bộ hồi quy \texttt{make regress}, phân tách minh bạch giữa trung bình $8$ Covergroups ($98{,}29\%$) và tổng tỷ lệ bin đạt được ($309/339 = 91{,}15\%$).
+
+\begin{table}[H]
+\centering
+\caption{Kết quả hồi quy 6 lượt chạy UVM-1.1d trên QuestaSim-64 2021.2\_1 và độ phủ đóng kín (Coverage Closure).}
+\label{tab:uvm_results}
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{|l|c|c|X|}
+\hline
+\rowcolor{uitlight}
+\textbf{Kịch bản kiểm thử (Test)} & \textbf{Seed} & \textbf{Trạng thái} & \textbf{Phân lớp kích thích, Scoreboard và Số liệu thực đo} \\
+\hline
+\texttt{soc\_full\_selfcheck\_test} & 101 & \textcolor{passgreen}{\textbf{PASS}} & \textit{Firmware-driven passive UVM:} $2.991$ chu kỳ (\texttt{MCYCLE=2753}, \texttt{TOTAL=942}); Scoreboard: CRC32=1, NPU=20, SMP=136, SPI=4, BootViol=1, WDT=1; \textbf{0 mismatch}. \\
+\texttt{soc\_bootloader\_test} & 202 & \textcolor{passgreen}{\textbf{PASS}} & \textit{Constrained-random UART:} $529.765\text{ ns}$; Phase A nhiễu (\texttt{0x62, 0xa1}) + CRC sai 1-bit (\texttt{NAK 0x15}), Phase B $N=3$ + CRC sai nhiều-bit (\texttt{NAK 0x15}), Phase C nạp hợp lệ ($N=26$, \texttt{EOT 0x04}, \texttt{0xCAFE}, \texttt{"OK!"}, \texttt{BOOT\_LOCK=1}); Scoreboard: CRC32=3, Bootloader=3; \textbf{0 mismatch}. \\
+\texttt{soc\_random\_stress\_test} & 301, 302, 303 & \textcolor{passgreen}{\textbf{PASS (3/3)}} & \textit{Constrained-random full-chip:} Nạp ngẫu nhiên kích thước ứng dụng ($N \in [2..43]$), nhiễu + CRC sai + Sync Timeout tự khởi động (chu kỳ $61.306$) + chạy Dual-Core + GPIO ngẫu nhiên; mỗi seed đối chiếu Bootloader=7, CRC32=7, NPU=20, SMP=136, SPI=4, BootViol=1, WDT=1; \textbf{0 mismatch}. \\
+\rowcolor{passgreen!10}
+\texttt{soc\_cov\_closure\_test} & 401 & \textcolor{passgreen}{\textbf{PASS}} & \textit{Coverage-closure directed + active GPIO/UART:} $14.765$ chu kỳ ($148.035\text{ ns}$, \texttt{MCYCLE=13853}, \texttt{MINSTRET0=3263}, \texttt{MINSTRET1=1145}); đóng kín 4 chế độ SPI (40 khung), 36 tổ hợp DMA/Bus, 20 tổ hợp NPU \texttt{POST\_CFG}, RMW I/D-SRAM và tranh chấp 3 Master; Scoreboard: CRC32=2, NPU=23, SMP=14, SPI=40, BootViol=1, WDT=1; \textbf{0 mismatch}. \\
+\hline
+\end{tabularx}
+\par\smallskip\noindent\raggedright\footnotesize
+\textbf{Tổng hợp 6 lượt regression (\texttt{cov\_summary.rpt}):} \textbf{6/6 PASS}, \texttt{0 UVM\_WARNING}, \texttt{0 UVM\_ERROR}, \texttt{0 UVM\_FATAL}, \textbf{0 Scoreboard Mismatches}; \textbf{SVA Assertions = 11/11 ($100{,}00\%$)}, $0$ lỗi; \textbf{Cover Directives = 4/4 ($100{,}00\%$)}.\par\vspace{2pt}
+\textbf{Độ phủ đóng kín (44 DUT instances):} \textbf{Total coverage (filtered view) = $92{,}57\%$} (tăng $+22{,}56\%$ từ $70{,}01\%$; trung bình trọng số bằng $1$ trong phạm vi \texttt{soc\_top}, loại trừ mã testbench \texttt{soc\_uvm\_pkg}) | \textbf{FSM States = $100{,}00\%$ ($39/39$)} | \textbf{Covergroups (trung bình 8 nhóm) = $98{,}29\%$ ($6/8$ CG đạt $100\%$)} | \textbf{Covergroup Bins gộp = $91{,}15\%$ ($309/339$ bin)} | \textbf{Statements = $98{,}02\%$ ($1.486/1.516$)} | \textbf{Branches = $94{,}43\%$ ($917/971$)} | \textbf{Expressions = $88{,}27\%$ ($256/290$)} | \textbf{Conditions = $85{,}09\%$ ($137/161$)} | \textbf{Toggles = $84{,}18\%$ ($14.231/16.904$)} | \textbf{FSM Transitions = $77{,}41\%$ ($48/62$)}.
+\end{table}
+
+Trích đoạn log nguyên văn dưới đây từ thư mục \texttt{uvm/sim/logs/} trên máy chủ \texttt{vm2} đối chứng trực tiếp kết quả biên dịch \texttt{vopt}, quá trình nạp lỗi/đúng của Secure Bootloader, kiểm chứng ngẫu nhiên đa hạt giống và lượt chạy đóng kín độ phủ:
+
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, numbers=none, frame=single, caption={Trích xuất log QuestaSim-64 2021.2\_1 từ \texttt{vopt.log} và các bài test UVM trọng tâm (\texttt{s202}, \texttt{s301}, \texttt{s401}).}]
+# vopt.log (scoping DUT coverage strictly to soc_top)
+# vopt "+acc" "+cover=bcesft+soc_top." tb_soc_uvm_top -o vopt_soc_uvm_top
+# Top level modules: tb_soc_uvm_top   |   Errors: 0, Warnings: 0
+
+# soc_bootloader_test_cov_s202.log (seed=202, 529765 ns)
+UVM_INFO [BOOT_TEST] Phase A: Noise (0x62,0xa1) + 1-bit corrupt CRC (sent=0xb6b95a20) -> NAK 0x15, lock=0
+UVM_INFO [BOOT_TEST] Phase B: N=3 + multi-bit corrupt CRC (sent=0x347827f1) -> NAK 0x15, lock=0
+UVM_INFO [BOOT_TEST] Phase C: Valid app_update.hex (N=26, CRC=0xb6b94a20) -> EOT 0x04, GPIO=0xcafe, UART="OK!", lock=1
+UVM_INFO [SB] CRC32=3 | Bootloader=3 | Total Mismatches : 0   (UVM_ERROR : 0, UVM_FATAL : 0)
+
+# soc_random_stress_test_cov_s301.log (seeds 301/302/303, random N=2..43)
+UVM_INFO [STRESS_TEST] Phase 3: Sync Timeout auto-boot PASS at cycle 61306 (GPIO=0xcafe, BOOT_LOCK=1)
+UVM_INFO [STRESS_TEST] Phase 4: Dual-Core selfcheck PASS in 2991 cycles + GPIO random stress
+UVM_INFO [SB] Boot=7 | CRC32=7 | NPU=20 | SMP=136 | SPI=4 | BootViol=1 | WDT=1 | Mismatches : 0
+
+# soc_cov_closure_test_cov_s401.log (seed=401, 148035 ns)
+UVM_INFO [SB_BOOTLOCK] Illegal write to 0x00000000 blocked | [SB_CRC32] 0x12fb3c8e | [SB_WDT] reset #1 verified
+UVM_INFO [COV_TEST] PASSED IN 14765 CYCLES (MCYCLE=13853, MINSTRET0=3263, MINSTRET1=1145, TOTAL=4408)
+UVM_INFO [SB] CRC32=2 | Mini-NPU=23 | SMP/SysCtrl=14 | SPI=40 | BootViol=1 | WDT=1 | Total Mismatches : 0
+\end{lstlisting}
+
+Để cung cấp bằng chứng trực quan toàn diện cho toàn bộ giai đoạn kiểm chứng UVM, các Hình~\ref{fig:questasim_uvm_cov} đến Hình~\ref{fig:uvm_module_cov_directives} chụp trực tiếp từ cửa sổ terminal Kitty trên hệ thống Arch Linux toàn bộ kết quả hồi quy, log chạy chi tiết từng test, kiểm chứng 4 chế độ SPI, bảng độ phủ từng module RTL và báo cáo SVA/Covergroups:
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{questasim_uvm_cov_kitty.png}
+\caption{Ảnh chụp terminal Kitty kết quả hồi quy 6 lượt UVM-1.1d trên QuestaSim-64 2021.2\_1 và báo cáo tổng hợp độ phủ \texttt{vcover report -summary cov/merged.ucdb} đạt $92{,}57\%$.}
+\label{fig:questasim_uvm_cov}
+\end{figure}
+
+\paragraph{Phân tích Hình~\ref{fig:questasim_uvm_cov}:} Phần trên của terminal xác nhận đồng loạt cả \textbf{6/6 kịch bản UVM} (\texttt{soc\_bootloader\_test}, \texttt{soc\_cov\_closure\_test}, \texttt{soc\_full\_selfcheck\_test} và $3$ seed \texttt{301/302/303} của \texttt{soc\_random\_stress\_test}) kết thúc sạch với \texttt{0 errors, 0 fatals} và \texttt{[SB] Total Mismatches : 0}. Phần dưới trích nguyên văn báo cáo \texttt{vcover} gộp từ $6$ tệp \texttt{.ucdb} trên đúng $44$ instance của DUT (\texttt{+cover=bcesft+soc\_top.}): toàn bộ \textbf{Assertions ($11/11$)}, \textbf{Directives ($4/4$)} và \textbf{FSM States ($39/39$)} đạt tuyệt đối \textbf{$100{,}00\%$}, Statements đạt $98{,}02\%$ ($1.486/1.516$), Branches đạt $94{,}43\%$ ($917/971$), trung bình $8$ Covergroups đạt $98{,}29\%$ ($309/339$ Covergroup Bins $= 91{,}15\%$), Expressions đạt $88{,}27\%$, Conditions đạt $85{,}09\%$, Toggles đạt $84{,}18\%$ và FSM Transitions đạt $77{,}41\%$, đưa tổng độ phủ gộp lên \textbf{$92{,}57\%$} với \texttt{Errors: 0, Warnings: 0}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{uvm_tests_logs_kitty.png}
+\caption{Ảnh chụp terminal Kitty trích xuất log thực chạy QuestaSim cho ba nhóm kịch bản trọng tâm: \texttt{soc\_bootloader\_test} (seed 202), \texttt{soc\_random\_stress\_test} (seeds 301--303) và \texttt{soc\_cov\_closure\_test} (seed 401).}
+\label{fig:uvm_tests_logs}
+\end{figure}
+
+\paragraph{Phân tích Hình~\ref{fig:uvm_tests_logs}:} Ba khung log thực nghiệm trên hình chứng minh trực tiếp từng kịch bản kiểm thử đã vận hành đúng luồng dữ liệu ở mức giao dịch chứ không chỉ báo PASS hình thức: (1) Ở \texttt{soc\_bootloader\_test\_cov\_s202.log} ($529.765\text{ ns}$), kịch bản kiểm chứng trọn vẹn $3$ pha: Phase~A bơm nhiễu (\texttt{0x62, 0xa1}) kèm CRC sai $1$-bit (\texttt{golden=0xb6b94a20}, \texttt{sent=0xb6b95a20}) bị từ chối bằng \texttt{NAK 0x15} và giữ \texttt{lock=0}; Phase~B gửi $N=3$ kèm CRC sai nhiều-bit (\texttt{golden=0x912228fe}, \texttt{sent=0x347827f1}) tiếp tục bị chặn bằng \texttt{NAK 0x15}; Phase~C nạp hợp lệ \texttt{app\_update.hex} ($N=26$, \texttt{CRC=0xb6b94a20}) trả \texttt{EOT 0x04}, xuất \texttt{GPIO=0xcafe}, \texttt{UART="OK!"} và chốt \texttt{BOOT\_LOCK=1} (Scoreboard đối chiếu $3$ lượt CRC-32 và $3$ lượt Bootloader với $0$ mismatch); (2) Ở \texttt{soc\_random\_stress\_test} trên $3$ seed độc lập (\texttt{301/302/303}), kích thước ứng dụng $N$ biến thiên ngẫu nhiên ($N \in \{2, 6, 37, 41\}$ ở seed 301; $\{3, 20, 34\}$ ở seed 302; $\{4, 17, 43, 42\}$ ở seed 303), vượt qua pha Sync Timeout tại chu kỳ $61.306$ và pha Dual-Core + GPIO ngẫu nhiên với $7$ lượt Bootloader, $7$ CRC-32, $20$ Mini-NPU, $136$ SMP/SysCtrl và $0$ mismatch trên mỗi seed; (3) Ở \texttt{soc\_cov\_closure\_test\_cov\_s401.log} ($148.035\text{ ns}$, $14.765$ chu kỳ, \texttt{MCYCLE=13853}), Scoreboard xác nhận đồng thời $2$ CRC-32 (\texttt{0x12fb3c8e}), $23$ lượt Mini-NPU, $14$ SMP/SysCtrl, $40$ khung SPI, $1$ vi phạm \texttt{BOOT\_LOCK} bị chặn và $1$ lần Watchdog reset với $0$ mismatch.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{questasim_uvm_sb_sva_kitty.png}
+\caption[Ảnh chụp terminal Kitty báo cáo UVM Scoreboard, 8 Covergroups và 11 SVA Assertions trên QuestaSim.]{Ảnh chụp terminal Kitty chi tiết báo cáo UVM Scoreboard (\texttt{soc\_full\_selfcheck\_test}), độ phủ 8 nhóm Functional Covergroups và kết quả $11/11$ khẳng định SVA trên QuestaSim.}
+\label{fig:questasim_uvm_sb_sva}
+\end{figure}
+
+\paragraph{Phân tích Hình~\ref{fig:questasim_uvm_sb_sva}:} Ba khối báo cáo trên hình cho thấy chiều sâu kiểm chứng ở cả ba trụ cột Scoreboard -- Functional Coverage -- SVA: (1) Trong \texttt{soc\_full\_selfcheck\_test}, khối \textbf{UVM Scoreboard} đối chiếu độc lập thành công $1$ lượt CRC-32, $20$ phép tính Mini-NPU, $136$ giao dịch SMP/SysCtrl, $4$ khung SPI, $1$ vi phạm \texttt{BOOT\_LOCK} bị chặn và $1$ lần Watchdog reset với \textbf{$0$ mismatch}; (2) Trong \textbf{8 Functional Covergroups}, có \textbf{6/8 nhóm đạt tuyệt đối $100{,}00\%$} gồm \texttt{cg\_uart\_boot} ($19/19$ bin), \texttt{cg\_npu\_post} ($39/39$ bin, đủ $20/20$ cross \texttt{cx\_post\_sign}), \texttt{cg\_dma\_bus} ($47/47$ bin, đủ $36/36$ tổ hợp $4\text{ inc\_mode}\times 5\text{ len}\times\{\text{no\_contend, cpu\_contend}\}$), \texttt{cg\_spi\_master} ($55/55$ bin, đủ $40/40$ tổ hợp $4\text{ modes}\times 2\text{ CS}\times 5\text{ patterns}$ và $4$ bộ chia \texttt{clkdiv}), \texttt{cg\_security\_wdt} ($17/17$ bin) và \texttt{cg\_dualcore\_smp} ($34/34$ bin); hai nhóm còn lại là \texttt{cg\_sram\_rmw} đạt $96{,}87\%$ ($41/45$ bin) và \texttt{cg\_rv32i\_hazards} đạt $89{,}44\%$ ($57/83$ bin), đưa trung bình $8$ nhóm lên $98{,}29\%$ và tổng số bin đạt $309/339 = 91{,}15\%$; (3) Cả \textbf{$11/11$ khẳng định SVA} đều có \texttt{Failure Count = 0} và số lượt \texttt{Pass Count} thực từ $1$ đến $6$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{uvm_boot_stress_detail_kitty.png}
+\caption{Ảnh chụp terminal Kitty luồng tự động hóa \texttt{uvm/sim/Makefile}, bằng chứng \texttt{[SPI\_MON]} kiểm chứng đủ $40/40$ khung SPI 4 chế độ và bảng tổng hợp \texttt{UVM Report Summary} của cả $6/6$ lượt regression.}
+\label{fig:uvm_boot_stress_detail}
+\end{figure}
+
+\paragraph{Phân tích Hình~\ref{fig:uvm_boot_stress_detail}:} Khung trên cùng trích trực tiếp kịch bản \texttt{uvm/sim/Makefile} xác nhận toàn bộ dòng chảy kiểm chứng được tự động hóa nhất quán từ bước tối ưu \texttt{vopt} (\texttt{+cover=bcesft+soc\_top.}), chạy lần lượt $6$ seed (\texttt{101, 202, 301, 302, 303, 401}) trong mục tiêu \texttt{regress}, gộp cơ sở dữ liệu bằng \texttt{vcover merge} đến xuất báo cáo bằng \texttt{vcover report}. Khung giữa trích log \texttt{[SPI\_MON]} từ \texttt{soc\_cov\_closure\_test\_cov\_s401.log} chứng minh bộ giám sát giao thức SPI đã thu thập và đối chiếu chính xác toàn bộ \textbf{$40/40$ khung truyền} bao phủ đủ cả $4$ chế độ \texttt{(CPOL, CPHA)} kết hợp $2$ chế độ chọn chip \texttt{cs\_auto $\in \{0, 1\}$} và $4$ hệ số chia xung \texttt{div $\in \{0, 1, 2, 4\}$}. Khung cuối cùng tổng hợp \texttt{UVM Report Summary} trên cả $6/6$ tệp log: số thông điệp thực thi \texttt{UVM\_INFO} lần lượt là $110;\ 80;\ 43;\ 213;\ 215;\ 240$, trong khi \textbf{\texttt{UVM\_WARNING = 0}, \texttt{UVM\_ERROR = 0} và \texttt{UVM\_FATAL = 0}} đồng nhất trên toàn bộ bộ hồi quy.
+
+\section{Phân tích Độ phủ Mã nguồn Theo Từng Module, SVA và Giải trình Khoảng trống Độ phủ}
+
+Để đánh giá chi tiết mức độ kích hoạt RTL đến từng khối chức năng thay vì chỉ xem một con số trung bình gộp, Bảng~\ref{tab:uvm_module_cov} trích xuất trực tiếp bảng độ phủ của $16$ instance chủ chốt từ \texttt{uvm/sim/cov/cov\_code\_details.rpt}, đối chiếu trực quan bằng Hình~\ref{fig:uvm_module_cov_directives}.
+
+\begin{table}[H]
+\centering
+\caption[Phân rã RTL Code Coverage theo từng instance module (\texttt{cov\_code\_details.rpt}).]{Phân rã RTL Code Coverage theo từng instance module trích từ \texttt{cov\_code\_details.rpt} (QuestaSim \texttt{vcover}, 6 lượt gộp).}
+\label{tab:uvm_module_cov}
+\renewcommand{\arraystretch}{1.16}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|l|r|r|r|r|r|r|r|}
+\hline
+\rowcolor{uitlight}
+\textbf{Instance RTL trong \texttt{u\_soc\_top}} & \textbf{Stmt (\%)} & \textbf{Branch (\%)} & \textbf{Cond (\%)} & \textbf{Expr (\%)} & \textbf{FSM St (\%)} & \textbf{FSM Tr (\%)} & \textbf{Toggle (\%)} \\
+\hline
+\texttt{u\_cpu0} (RV32I Core 0) & 99,25 & 97,22 & 92,30 & 82,45 & -- & -- & 85,87 \\
+\texttt{u\_cpu0/u\_alu} (Shared ALU 0) & 95,45 & 95,45 & 100,00 & 87,50 & -- & -- & 99,56 \\
+\texttt{u\_cpu1} (RV32I Core 1) & 99,25 & 96,29 & 92,30 & 77,19 & -- & -- & 84,38 \\
+\texttt{u\_cpu1/u\_alu} (Shared ALU 1) & 95,45 & 95,45 & 100,00 & 87,50 & -- & -- & 99,34 \\
+\texttt{u\_bus} (Harvard 3-Master Bus) & 95,56 & 93,18 & 75,00 & 90,90 & 100,00 & 75,00 & 85,76 \\
+\texttt{u\_isram\_ctrl} (I-SRAM Wrapper) & 93,93 & 93,33 & 100,00 & 100,00 & 100,00 & 77,77 & 96,37 \\
+\texttt{u\_dsram\_ctrl} (D-SRAM Wrapper) & 93,93 & 93,33 & 100,00 & 100,00 & 100,00 & 77,77 & 96,01 \\
+\texttt{u\_accel} (Mini-NPU $4\times 4$ Wrapper) & 98,87 & 95,65 & 83,33 & 100,00 & 100,00 & 66,66 & 90,56 \\
+\texttt{u\_dma} (Simple DMA Master 2) & 97,95 & 92,50 & 88,88 & 100,00 & 100,00 & 80,00 & 59,18 \\
+\texttt{u\_timer} (Timer 32-bit) & 100,00 & 95,00 & 100,00 & -- & -- & -- & 80,98 \\
+\texttt{u\_uart} (UART 8N1 Controller) & 96,96 & 95,74 & 93,75 & -- & 100,00 & 83,33 & 67,53 \\
+\texttt{u\_gpio} (GPIO 16-bit + 2-FF Sync) & 100,00 & 100,00 & 100,00 & -- & -- & -- & 89,74 \\
+\texttt{u\_crc} (HW CRC-32 IEEE 802.3) & 94,28 & 88,88 & 80,00 & 100,00 & 100,00 & 66,66 & 100,00 \\
+\texttt{u\_spi} (SPI Master 4-Mode) & 98,57 & 97,67 & 87,50 & 100,00 & 100,00 & 71,42 & 75,75 \\
+\texttt{u\_sysctrl} (SMP / BootLock / WDT) & 100,00 & 95,52 & 72,22 & 100,00 & -- & -- & 57,49 \\
+\texttt{u\_soc\_sva} (Bound SVA Module) & 100,00 & 100,00 & 66,66 & 100,00 & -- & -- & 87,63 \\
+\hline
+\rowcolor{passgreen!10}
+\textbf{Toàn bộ DUT \texttt{soc\_top} (44 insts)} & \textbf{98,02} & \textbf{94,43} & \textbf{85,09} & \textbf{88,27} & \textbf{100,00} & \textbf{77,41} & \textbf{84,18} \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{uvm_module_cov_directives_kitty.png}
+\caption{Ảnh chụp terminal Kitty trích xuất độ phủ RTL Code Coverage theo từng module từ \texttt{cov\_code\_details.rpt} kết hợp kiểm kê $4/4$ SVA Cover Directives từ \texttt{cov\_summary.rpt} và \texttt{uvm/sva/soc\_sva.sv}.}
+\label{fig:uvm_module_cov_directives}
+\end{figure}
+
+\paragraph{Phân tích Hình~\ref{fig:uvm_module_cov_directives} và Bảng~\ref{tab:uvm_module_cov}:} Dữ liệu trích trực tiếp từ \texttt{cov\_code\_details.rpt} xác nhận sự đồng đều về chất lượng kiểm chứng giữa toàn bộ các khối chức năng: hai lõi xử lý \texttt{u\_cpu0} và \texttt{u\_cpu1} đều đạt Statement $99{,}25\%$ và Branch $96{,}29\%\text{--}97{,}22\%$ (riêng khối ALU của cả hai lõi đạt Condition $100\%$ và Toggle $>99{,}3\%$); toàn bộ $8$ instance (thuộc $7$ module) có máy trạng thái (\texttt{u\_bus}, \texttt{u\_isram\_ctrl}, \texttt{u\_dsram\_ctrl}, \texttt{u\_accel}, \texttt{u\_dma}, \texttt{u\_uart}, \texttt{u\_crc}, \texttt{u\_spi}) đều đạt \textbf{$100{,}00\%$ FSM States}; các ngoại vi \texttt{u\_gpio}, \texttt{u\_timer} và \texttt{u\_sysctrl} đạt $100{,}00\%$ Statement, riêng \texttt{u\_crc} đạt tuyệt đối $100{,}00\%$ Toggle. Phần dưới cửa sổ terminal đối chiếu trực tiếp \texttt{cov\_summary.rpt} (\texttt{Directives: 4 bins, 4 hits, 0 misses -- 100.00\%}) cùng vị trí định nghĩa trong \texttt{uvm/sva/soc\_sva.sv} của $4$ Cover Directives (\texttt{cov\_boot\_lock\_viol} dòng 99, \texttt{cov\_wdt\_rst\_pulse} dòng 122, \texttt{cov\_rr\_2way\_cpu\_contend} dòng 242, \texttt{cov\_rr\_3way\_contend} dòng 247) và các bin đối chứng tương ứng trong \texttt{cov\_func\_details.rpt} (\texttt{all3\_req = 59}, \texttt{dual\_core\_fetch = 3.454}, \texttt{kick\_bad\_key = 1}, \texttt{kick\_ok = 1}).
+
+Bảng~\ref{tab:uvm_sva_directives} liệt kê chi tiết toàn bộ $11$ khẳng định giao thức SVA (kèm điều kiện tiền đề $\to$ hậu quả và số lượt \texttt{Pass/Fail} từ \texttt{cov\_assert\_details.rpt}) cùng $4$ Cover Directives đã đạt $100\%$:
+
+\begin{table}[H]
+\centering
+\caption{Danh mục $11$ khẳng định SVA (\texttt{cov\_assert\_details.rpt}) và $4$ SVA Cover Directives (\texttt{cov\_summary.rpt}, \texttt{soc\_sva.sv}).}
+\label{tab:uvm_sva_directives}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{|c|>{\raggedright\arraybackslash}p{5.8cm}|>{\raggedright\arraybackslash}X|c|c|}
+\hline
+\rowcolor{uitlight}
+\textbf{\#} & \textbf{Assertion / Directive (\texttt{soc\_sva.sv})} & \textbf{Đặc tả giao thức (Tiền đề $\to$ Hậu quả)} & \textbf{Fail} & \textbf{Pass / Hit} \\
+\hline
+1 & \texttt{ast\_boot\_lock\_sticky} (L79) & \texttt{boot\_lock |=> boot\_lock} (đã khóa không tự mở) & 0 & 6 \\
+2 & \texttt{ast\_boot\_lock\_no\_isram\_we} (L87) & $(\text{boot\_lock} \land \text{isram\_req} \land \text{isram\_we})$ \texttt{|->} $(\text{addr}[11{:}9] \neq 0)$ & 0 & 1 \\
+3 & \texttt{ast\_boot\_lock\_immutability} (L96) & $(\text{d\_state}=\text{WAIT} \land \text{boot\_prot\_hit})$ \texttt{|->} $\neg\text{isram\_we}\ \#\#1\ \text{viol}$ & 0 & 5 \\
+4 & \texttt{ast\_wdt\_one\_cycle\_pulse\_\allowbreak and\_park\_core1} (L112) & $(\text{wdt\_en} \land \text{wdt\_cnt}=0)$ \texttt{|=>} $(\text{wdt\_rst} \land \neg\text{core1\_en} \land \text{exp})\ \#\#1\ \neg\text{wdt\_rst}$ & 0 & 5 \\
+5 & \texttt{ast\_wdt\_pulse\_max\_one\_cycle} (L119) & \texttt{wdt\_rst |=>} $\neg\text{wdt\_rst}$ (xung WDT tối đa đúng $1$ chu kỳ) & 0 & 5 \\
+6 & \texttt{ast\_dmem0\_handshake\_stability} (L140) & $(\text{req}_0 \land \neg\text{rdy}_0 \land \neg\text{rst})$ \texttt{|=>} $\text{rst} \lor (\text{req}_0 \land \text{\$stable(ctrl/addr/data)})$ & 0 & 6 \\
+7 & \texttt{ast\_dmem1\_handshake\_stability} (L153) & Ổn định bắt tay kênh Data/MMIO cho Master~1 (\texttt{CPU1}) & 0 & 5 \\
+8 & \texttt{ast\_dmem\_dma\_handshake\_stability} (L166) & Ổn định bắt tay kênh Data/MMIO cho Master~2 (\texttt{DMA}) & 0 & 5 \\
+9 & \texttt{ast\_soft\_rst\_suppress\_orphan\_ready} (L175) & Khi kích \texttt{wdt\_rst}/\texttt{core1\_rst}, triệt tiêu hoàn toàn \textit{orphan-ready} & 0 & 6 \\
+10 & \texttt{ast\_core1\_reset\_isolation} (L185) & $(\neg\text{core1\_en} \lor \text{core1\_rst})$ \texttt{|->} $(\neg\text{cpu1\_imem\_req} \land \neg\text{cpu1\_dmem\_req})$ & 0 & 6 \\
+11 & \texttt{ast\_rr\_zero\_starvation} (L238) & Bộ đếm chờ cấp quyền \texttt{wait\_grants\_\{cpu0,cpu1,dma\}} $\le 2$ & 0 & 6 \\
+\hline
+\rowcolor{passgreen!10}
+D1 & \texttt{cov\_boot\_lock\_viol} (L99) & Kích hoạt ghi trái phép vùng boot khi \texttt{BOOT\_LOCK=1} & 0 & \textbf{HIT} \\
+\rowcolor{passgreen!10}
+D2 & \texttt{cov\_wdt\_rst\_pulse} (L122) & Kích hoạt xung reset mềm Watchdog 1 chu kỳ (\texttt{kick\_bad\_key=1}, \texttt{kick\_ok=1}) & 0 & \textbf{HIT} \\
+\rowcolor{passgreen!10}
+D3 & \texttt{cov\_rr\_2way\_cpu\_contend} (L242) & Tranh chấp đồng thời $2$ lõi CPU (\texttt{dual\_core\_fetch=3.454}) & 0 & \textbf{HIT} \\
+\rowcolor{passgreen!10}
+D4 & \texttt{cov\_rr\_3way\_contend} (L247) & Tranh chấp đồng thời cả $3$ Master CPU0/CPU1/DMA (\texttt{all3\_req=59}) & 0 & \textbf{HIT} \\
+\hline
+\end{tabularx}
+\par\vspace{2pt}\noindent\raggedright\scriptsize\textit{Ghi chú:} Báo cáo \texttt{cov\_summary.rpt} xác nhận tổng cộng \texttt{Directives: 4 bins, 4 hits, 0 misses (100,00\%)}; số lượt đối chứng trong ngoặc của D2--D4 trích trực tiếp từ các bin tương ứng trong \texttt{cov\_func\_details.rpt}.
+\end{table}
+
+\paragraph{Giải trình minh bạch mọi hạng mục độ phủ dưới $100\%$:} Thay vì bỏ qua các khoảng trống chưa chạm tới $100\%$, nhóm phân tích nguyên nhân gốc rễ trực tiếp từ \texttt{cov\_func\_details.rpt} và \texttt{cov\_code\_details.rpt} như sau:
+\begin{itemize}[leftmargin=1.15cm, itemsep=2.5pt]
+  \item \textbf{Nhóm \texttt{cg\_rv32i\_hazards} ($89{,}44\%$, thiếu $26/83$ bin):} Trong RTL \texttt{rv32i\_core.v} ghép với \texttt{sram\_ctrl.v} (độ trễ nạp lệnh I-Fetch $2$ chu kỳ, \texttt{w\_if\_start} chờ \texttt{!reg\_if\_busy}), hai tầng pipeline \texttt{reg\_ifid\_valid} và \texttt{reg\_idex\_valid} không bao giờ đồng thời bằng $1$ trên cùng một xung nhịp. Do đó, các bin tổ hợp \texttt{load\_use\_stall} ($7$ bin) và \texttt{jal\_after\_mem} ($3$ bin) là \textit{loại trừ theo cấu trúc phần cứng} (\textit{structurally unreachable}) dù firmware vẫn thực thi đủ chuỗi lệnh phụ thuộc; các bin còn lại thuộc phần che ưu tiên nhánh rẽ trong hàm lấy mẫu \texttt{sample\_cpu\_pipe}.
+  \item \textbf{Nhóm \texttt{cg\_sram\_rmw} ($96{,}87\%$, thiếu $4/45$ bin):} Đúng $4$ bin cuối thuộc tổ hợp \texttt{<dsram, \{half/byte\}, dsram\_par\_if>}, đòi hỏi căn pha chính xác giữa chu kỳ thứ $4$ của thao tác Read-Modify-Write trên D-SRAM với trạng thái \texttt{LP\_IS\_IMEM1} của kênh I-SRAM.
+  \item \textbf{FSM Transitions ($77{,}41\%$, thiếu $14/62$ chuyển trạng thái):} Kiểm tra từng dòng trong \texttt{cov\_code\_details.rpt} xác nhận \textbf{cả $14/14$ chuyển trạng thái chưa chạm đều là cung cắt ngang về \texttt{IDLE} khi kéo reset cứng \texttt{!i\_resetn} giữa giao dịch đang chạy} (\texttt{u\_bus} $1$ cung, \texttt{u\_isram\_ctrl} $2$, \texttt{u\_dsram\_ctrl} $2$, \texttt{u\_accel} $2$, \texttt{u\_dma} $1$, \texttt{u\_uart} $2$, \texttt{u\_crc} $2$, \texttt{u\_spi} $2$), do chuỗi hồi quy chỉ kéo \texttt{i\_resetn} ở đầu pha khởi tạo thay vì tiêm reset cứng ngẫu nhiên giữa khung truyền.
+  \item \textbf{Toggles ($84{,}18\%$, thấp nhất ở \texttt{u\_sysctrl} $57{,}49\%$ và \texttt{u\_dma} $59{,}18\%$):} Bắt nguồn trực tiếp từ các bit cao không sử dụng của thanh ghi địa chỉ 32-bit (vùng SRAM và MMIO chỉ dùng phần bit thấp và tiền tố \texttt{0x0/0x1/0x2}), hằng số \texttt{HART\_ID} cố định cho từng lõi và các bit dự trữ CSR. Kết quả này khớp nhất quán trực tiếp với nhóm \textbf{$80$ thanh ghi DFF Unreachable} ($6$ hằng số + $74$ bit không tải) do Conformal LEC phát hiện tại Bảng~\ref{tab:lec_results}.
+\end{itemize}
+
+\section{Kiểm tra Tương đương Hình thức (Cadence Conformal LEC 24.10)}
+Để chứng minh tuyệt đối rằng các phép tối ưu hóa của Genus (truyền hằng tuần tự, gộp thanh ghi trùng lặp, chèn $161$ cell ICG) và quá trình đặt -- đi dây -- ECO của Innovus không làm sai lệch bất kỳ chức năng logic nào so với Golden RTL, nhóm chạy \textbf{Conformal LEC 24.10} (\texttt{lec -XL -Dofile scripts/run\_lec.do}) trên cả $3$ chặng quan trọng.
+
+Trong kịch bản \texttt{scripts/run\_lec.do}, lệnh \texttt{add notranslate module sram\_2k\_macro -both} được khai báo ngay trước khi nạp thư viện và thiết kế (chỉ định duy nhất $2$ instance hard macro SRAM là blackbox hợp lệ, không dùng bất kỳ cutpoint che giấu nào), kết hợp các chỉ thị mô hình hóa chuẩn công nghiệp (\texttt{set undriven signal 0 -golden}, \texttt{set flatten model -seq\_constant -seq\_constant\_x\_to 0}, \texttt{-seq\_merge}, \texttt{-gated\_clock}, \texttt{analyze datapath}). \textit{Tiêu chí thành công:} \textbf{$0$ Non-equivalent}, \textbf{$0$ Not-mapped} trên toàn bộ compare points.
 
 \begin{table}[H]
 \centering
@@ -58,20 +306,45 @@ Trong kịch bản \texttt{scripts/run\_lec.do}, lệnh \texttt{add notranslate 
 \textbf{Chặng kiểm tra LEC} & \textbf{Compare Points} & \textbf{Seq Merge} & \textbf{Non-Eq.} & \textbf{Giải phẫu Unmapped cuối cùng} \\
 \hline
 1. RTL $\to$ \texttt{soc\_syn.v} & \textbf{4.932 / 4.932} & 13 / 13 EQ & \textcolor{passgreen}{\textbf{0}} & Golden: 80 Unreachable DFF (6 hằng + 74 không tải), \textbf{0 Not-mapped}. \\
-2. RTL $\to$ Base55 Post-PnR & \textbf{4.932 / 4.932} & 13 / 13 EQ & \textcolor{passgreen}{\textbf{0}} & Golden: 80 Unreachable DFF, \textbf{0 Not-mapped}; toàn bộ 37 PO \& 2 BBOX EQ. \\
+2. RTL $\to$ Base55 Post-PnR & \textbf{4.932 / 4.932} & 13 / 13 EQ & \textcolor{passgreen}{\textbf{0}} & Golden: 80 Unreachable DFF, \textbf{0 Not-mapped}; toàn bộ 37 PO và 2 BBOX EQ. \\
 3. RTL $\to$ FP6 ICG Post-ECO & \textbf{4.931 / 4.931} & 14 / 14 EQ & \textcolor{passgreen}{\textbf{0}} & Golden: 80 Unreachable DFF; Revised: \textbf{161 Unreachable DLAT} (khớp 1--1 với đúng 161 cell ICG sau khi \texttt{-gated\_clock} gập enable vào 4.611 DFF). \\
 \hline
 \end{tabularx}
 \end{table}
 
+\paragraph{Phân tích Bảng~\ref{tab:lec_results} và đối chiếu nhất quán số lượng Flip-Flop toàn luồng:} Từ bảng giải phẫu của Conformal LEC có thể kiểm toán khép kín sự sai khác $1\text{--}3$ phần tử tuần tự giữa các công cụ EDA: (1) Thiết kế RTL gốc chứa $4.986$ DFF; sau khi Genus loại bỏ $80$ DFF không ảnh hưởng ngõ ra ($6$ thanh ghi hằng + $74$ bit không tải) và gộp thanh ghi trùng lặp (\textit{Sequential Merge}: $13$ cặp trên bản Base55 không ICG và $14$ cặp trên bản FP6 ICG, tất cả đều được LEC chứng minh Equivalent), số DFF còn lại chính xác là \textbf{$4.893$ DFF} ở Base55 và \textbf{$4.892$ DFF} ở FP6 ICG; (2) Cộng thêm $37$ Primary Outputs và $2$ Blackbox SRAM cho ra đúng \textbf{$4.932$} (Base55) và \textbf{$4.931$} (FP6 ICG) Compare Points; (3) Trên báo cáo Genus QoR, con số \texttt{Sequential Instance Count} bằng $4.895$ (Base55 = $4.893$ DFF + $2$ Hard Macro SRAM) và $5.055$ (FP6 ICG = $4.892$ DFF + $161$ ICG + $2$ Hard Macro SRAM); còn trên Innovus CCOpt (\texttt{clock\_trees.rpt}), tổng \textbf{$4.894$ clock sinks} chính là tổng của $4.892$ DFF cộng với $2$ chân xung nhịp \texttt{CLK} của $2$ Hard Macro SRAM; (4) Ở bản FP6 ICG, tùy chọn \texttt{-gated\_clock} của Conformal tự động gập tín hiệu điều khiển của $161$ tế bào ICG vào logic ngõ vào của $4.611$ DFF, để lại đúng $161$ \texttt{Unreachable DLAT} trên Revised khớp $1\text{--}1$ với số lượng ICG trong \texttt{clock\_gating.rpt}.
+
 \section{Mô phỏng mức cổng sau định tuyến (Post-PnR GLS)}
-Nhóm kiểm chứng trực tiếp netlist không filler sau PnR (\texttt{soc\_top\_pnr\_lec.v}) cùng mô hình Verilog chuẩn \texttt{slow\_vdd1v0\_basiccells.v} trên Cadence Xcelium 24.03 ở chế độ zero-delay functional GLS (\texttt{-nospecify -notimingchecks}):
+Nhóm kiểm chứng trực tiếp netlist không filler sau PnR (\texttt{soc\_top\_pnr\_lec.v}) cùng mô hình Verilog chuẩn \texttt{slow\_vdd1v0\_basiccells.v} trên Cadence Xcelium 24.03 ở chế độ zero-delay functional GLS (\texttt{-nospecify -notimingchecks}). Phạm vi thực nghiệm gồm \textbf{$3$ lượt chạy có log đầy đủ} (gồm \texttt{tb\_soc\_full} và \texttt{tb\_soc\_bootloader} trên Base55 Post-PnR, cùng \texttt{tb\_soc\_full} trên bản tối ưu \texttt{FP6\_icg\_u65} Post-ECO; riêng logic bootloader của \texttt{FP6\_icg\_u65} được bảo chứng tương đương tuyệt đối qua Conformal LEC $4.931/4.931$ EQ). \textit{Tiêu chí thành công:} Toàn bộ chữ ký kiểm chứng, giao thức UART và mốc chu kỳ thực thi phải \textbf{khớp tuyệt đối $100\%$ với kết quả mô phỏng RTL}:
 \begin{itemize}[leftmargin=1.2cm, itemsep=2pt]
-  \item \textbf{\texttt{tb\_soc\_full} trên Base55 ($28.991$ module instances, $4.893$ UDPs):} \textbf{PASS $100\%$} tại $30.205\text{ ns}$, khớp tuyệt đối từng chu kỳ với RTL (Stage~1 @ $2.809$, WDT @ $2.890$, Stage~2 @ $2.991$, \texttt{MCYCLE=2753}, \texttt{CPI x100=292}).
-  \item \textbf{\texttt{tb\_soc\_bootloader} trên Base55 (baudrate thực \texttt{PR\_CLKS\_PER\_BIT = 868}):} Testbench được nâng cấp cơ chế song công \texttt{fork/join} chuẩn Verilog-2001 để bắt đồng thời TX Start bit của SoC (phát ra sau $0{,}3\ \mu\text{s}$ kể từ giữa Stop bit RX, sớm hơn $4{,}34\ \mu\text{s}$ trước khi host kết thúc Stop bit ở $115200\text{ bps}$). Kết quả đạt \textbf{PASS $100\%$} tại $24.032.675\text{ ns}$ (Phase~A \texttt{NAK 0x15}, Phase~B \texttt{EOT 0x04}, \texttt{GPIO=0xCAFE}, \texttt{UART="OK!"}).
-  \item \textbf{\texttt{tb\_soc\_full} trên bản tối ưu \texttt{FP6\_icg\_u65} Post-ECO ($27.283$ modules, $5.053$ UDPs = $4.892$ DFF + $161$ ICG latch):} \textbf{PASS $100\%$} tại $30.205\text{ ns}$, chứng minh 161 mạch khóa xung ICG hoạt động chính xác tuyệt đối, không gây mất nhịp trên toàn bộ firmware Dual-Core SMP + DMA + Mini-NPU + WDT.
+  \item \textbf{\texttt{tb\_soc\_full} trên Base55 ($28.991$ module instances, $4.893$ UDPs):} \textbf{PASS $100\%$} tại $30.205\text{ ns}$, khớp từng chu kỳ với RTL (Stage~1 tại chu kỳ $2.809$, WDT tại $2.890$, Stage~2 tại $2.991$, \texttt{MCYCLE=2753}, \texttt{CPI x100=292}).
+  \item \textbf{\texttt{tb\_soc\_bootloader} trên Base55 (baudrate thực \texttt{PR\_CLKS\_PER\_BIT = 868}):} Testbench nâng cấp cơ chế song công \texttt{fork/join} chuẩn Verilog-2001 để bắt đồng thời TX Start bit của SoC (phát ra sau $0{,}3\ \mu\text{s}$ kể từ giữa Stop bit RX, sớm hơn $4{,}34\ \mu\text{s}$ trước khi host kết thúc Stop bit ở $115200\text{ bps}$). Kết quả đạt \textbf{PASS $100\%$} tại $24.032.675\text{ ns}$ (Phase~A \texttt{NAK 0x15}, Phase~B \texttt{EOT 0x04}, \texttt{GPIO=0xCAFE}, \texttt{UART="OK!"}).
+  \item \textbf{\texttt{tb\_soc\_full} trên bản tối ưu \texttt{FP6\_icg\_u65} Post-ECO ($27.283$ module instances, $5.053$ UDPs = $4.892$ DFF + $161$ ICG latch):} \textbf{PASS $100\%$} tại $30.205\text{ ns}$, chứng minh $161$ mạch khóa xung ICG hoạt động chính xác tuyệt đối, không gây mất nhịp trên toàn bộ firmware Dual-Core SMP + DMA + Mini-NPU + WDT. Con số $27.283$ module trong log Xcelium khớp chính xác với $22.067$ phần tử hoạt động không filler trong \texttt{design\_summary.rpt} ($42.497$ tổng instance trừ $20.430$ cell \texttt{FILL*}) cộng với $5.053$ sub-module UDP hành vi bên trong mỗi ô \texttt{DFF*}/\texttt{TLATNTSCAX*} của thư viện \texttt{slow\_vdd1v0\_basiccells.v}, $161$ lớp bọc phân cấp \texttt{RC\_CG\_HIER\_INST*} và $2$ module đỉnh (\texttt{tb\_soc\_full}, \texttt{soc\_top}): $22.067 + 5.053 + 161 + 2 = 27.283$.
 \end{itemize}
 
-\begin{figplaceholder}{Dạng sóng mô phỏng Xcelium / Báo cáo Coverage QuestaSim UVM}
-Khi hoàn thiện ảnh chụp giao diện, có thể chèn ảnh chụp dạng sóng \texttt{SimVision} (\texttt{tb\_soc\_full} chu kỳ $2.809 \to 2.890 \to 2.991$) hoặc ảnh tổng hợp coverage QuestaSim tại đây bằng lệnh \texttt{\textbackslash includegraphics[width=\textbackslash linewidth]\{ten\_anh.png\}}.
-\end{figplaceholder}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{simvision_tb_full.png}
+\caption{Toàn cảnh dạng sóng \texttt{tb\_soc\_full} trên Cadence SimVision 24.03: DMA/Mini-NPU, SPI, UART, CRC32 và hai lõi \texttt{CPU0/CPU1} hoạt động song song.}
+\label{fig:simvision_tb_full}
+\end{figure}
+
+\paragraph{Phân tích Hình~\ref{fig:simvision_tb_full}:} Trục thời gian trải dài từ $0$ đến $30.205\text{ ns}$ ở chu kỳ $10\text{ ns}$ ($100\text{ MHz}$). Sau khi thả \texttt{resetn}, thanh ghi \texttt{reg\_pc} của \texttt{CPU0} bắt đầu thực thi chuỗi tự kiểm tra tại \texttt{0x0000\_0000}; các cụm xung liên tiếp trên \texttt{w\_dma\_m\_req}, \texttt{w\_accel\_req} và \texttt{w\_crc\_req} thể hiện quá trình DMA truyền ma trận sang Mini-NPU và kiểm tra HW CRC-32; giữa khung sóng ($12\text{--}28\ \mu\text{s}$), \texttt{w\_core1\_rst} hạ xuống $0$ đánh thức \texttt{CPU1} chạy song song với \texttt{CPU0} (hai dải \texttt{reg\_pc} biến thiên đồng thời) cùng các khung truyền \texttt{uart\_txd} và \texttt{spi\_cs\_n}; cuối giai đoạn 1, \texttt{gpio\_out} xuất chữ ký \texttt{0xA55A} trước khi chuyển sang pha Watchdog reboot.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{simvision_wdt_zoom.png}
+\caption{Cận cảnh vùng Watchdog Reboot trên Cadence SimVision 24.03 (\texttt{wdt\_rst} xung 1 chu kỳ, \texttt{w\_core1\_rst=1} tạm dừng \texttt{CPU1}, \texttt{gpio\_out: 0xA55A $\to$ 0xBEEF}).}
+\label{fig:simvision_wdt_zoom}
+\end{figure}
+
+\paragraph{Phân tích Hình~\ref{fig:simvision_wdt_zoom}:} Khi bộ đếm Watchdog tràn tại chu kỳ $2.890$, tín hiệu \texttt{wdt\_rst} dựng lên đúng \textbf{1 chu kỳ xung nhịp ($10\text{ ns}$)}, lập tức đưa \texttt{w\_core1\_rst} lên mức $1$ (khóa an toàn \texttt{CPU1} ở trạng thái tạm dừng) và đưa \texttt{reg\_pc} của \texttt{CPU0} quay về \texttt{0x0000\_0000} mà không xuất hiện bất kỳ trạng thái bất định \texttt{'x'} nào nhờ mạch lọc \textit{orphan-ready} trong \texttt{soc\_bus.v}. Sau đúng $101$ chu kỳ khôi phục (tại chu kỳ $2.991$), \texttt{CPU0} xác nhận cờ nguồn reset Watchdog hợp lệ và chốt chữ ký hoàn tất Stage~2 \texttt{gpio\_out = 0xBEEF}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{server_logs_vm1.png}
+\caption{Ảnh chụp trực tiếp từ terminal Kitty (Arch Linux) đối chiếu log thực chạy Xcelium 24.03 RTL/Post-PnR GLS và Conformal LEC 24.10 ($4.931/4.931$ Equivalent, $0$ Non-equivalent).}
+\label{fig:simvision_server_logs}
+\end{figure}
+
+\paragraph{Phân tích Hình~\ref{fig:simvision_server_logs}:} Hai khối log đầu tiên đối chiếu trực tiếp kết quả chạy \texttt{tb\_soc\_full} trên RTL gốc và trên netlist sau PnR + ECO có $161$ cell ICG (\texttt{FP6\_icg\_u65}): cả hai đều kết thúc chính xác tại mốc \textbf{\texttt{30205 NS}} với bộ đếm hiệu năng trùng khít tuyệt đối (\texttt{MCYCLE = 2753}, \texttt{MINSTRET0 = 696}, \texttt{MINSTRET1 = 246}, \texttt{TOTAL = 942}, \texttt{CPI x100 = 292}). Khối log thứ ba xác nhận \texttt{tb\_soc\_bootloader} Post-PnR trên Base55 ở baudrate thực $868$ đạt \texttt{PASS 100\%} tại $24.032.675\text{ ns}$ (\texttt{GPIO=0xcafe}, \texttt{UART="OK!"}). Khối log cuối cùng xác nhận Conformal LEC 24.10 so sánh tương đương hình thức giữa Golden RTL và bản \texttt{FP6\_icg\_u65} đạt \textbf{$4.931/4.931$ Equivalent} ($37$ PO, $4.892$ DFF, $2$ BBOX SRAM) với \textbf{$0$ Non-equivalent}.

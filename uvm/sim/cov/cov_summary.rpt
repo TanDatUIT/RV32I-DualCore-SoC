@@ -1,23 +1,23 @@
 QuestaSim-64 vcover 2021.2_1 Coverage Utility 2021.05 May 15 2021
-Start time: 09:03:45 on Nov 25,2026
+Start time: 15:19:11 on Nov 27,2026
 vcover report -summary cov/merged.ucdb 
 Coverage Report Totals BY INSTANCES: Number of Instances 44
 
     Enabled Coverage              Bins      Hits    Misses    Weight  Coverage
     ----------------              ----      ----    ------    ------  --------
-    Assertions                      11        10         1         1    90.90%
-    Branches                      2796      1175      1621         1    42.02%
-    Conditions                     597       212       385         1    35.51%
-    Covergroups                      8        na        na         1    70.71%
+    Assertions                      11        11         0         1   100.00%
+    Branches                       971       917        54         1    94.43%
+    Conditions                     161       137        24         1    85.09%
+    Covergroups                      8        na        na         1    98.29%
         Coverpoints/Crosses         46        na        na         1        na
-            Covergroup Bins        339       167       172         1    49.26%
-    Directives                       4         3         1         1    75.00%
-    Expressions                    333       258        75         1    77.47%
-    FSM States                      39        37         2         1    94.87%
-    FSM Transitions                 62        44        18         1    70.96%
-    Statements                    3811      2567      1244         1    67.35%
-    Toggles                      18342     13813      4529         1    75.30%
-Total coverage (filtered view): 70.01%
+            Covergroup Bins        339       309        30         1    91.15%
+    Directives                       4         4         0         1   100.00%
+    Expressions                    290       256        34         1    88.27%
+    FSM States                      39        39         0         1   100.00%
+    FSM Transitions                 62        48        14         1    77.41%
+    Statements                    1516      1486        30         1    98.02%
+    Toggles                      16904     14231      2673         1    84.18%
+Total coverage (filtered view): 92.57%
 
-End time: 09:03:45 on Nov 25,2026, Elapsed time: 0:00:00
+End time: 15:19:11 on Nov 27,2026, Elapsed time: 0:00:00
 Errors: 0, Warnings: 0

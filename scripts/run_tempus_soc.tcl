@@ -3,7 +3,8 @@
 # Project : Chuyen de VM1 - Physical Design Final Project
 # Design  : soc_top (GPDK45: view_setup=Slow 0.9V/125C, view_hold=Fast 1.1V/0C)
 # Env overrides (optional):
-#   TEMPUS_NETLIST, TEMPUS_SPEF, TEMPUS_RPT_DIR, SOC_SDC, TEMPUS_DERATE (0|1)
+#   TEMPUS_NETLIST, TEMPUS_SPEF, TEMPUS_RPT_DIR, TEMPUS_VIEW_FILE,
+#   SOC_SDC, SOC_SDC_SETUP, SOC_SDC_HOLD, TEMPUS_DERATE (0|1)
 # ==============================================================================
 
 set DESIGN     soc_top
@@ -44,14 +45,15 @@ if {![file exists $spef]} {
 }
 
 set use_derate [expr {[info exists ::env(TEMPUS_DERATE)] ? $::env(TEMPUS_DERATE) : 1}]
+set view_file  [expr {[info exists ::env(TEMPUS_VIEW_FILE)] && $::env(TEMPUS_VIEW_FILE) ne "" ? $::env(TEMPUS_VIEW_FILE) : "$SOC_ROOT/scripts/soc.view"}]
 
-puts ">>> (TEMPUS) MMMC 2-View setup via scripts/soc.view"
+puts ">>> (TEMPUS) MMMC 2-View setup via $view_file"
 puts ">>> (TEMPUS) Netlist : $netlist"
 puts ">>> (TEMPUS) SPEF    : $spef"
 puts ">>> (TEMPUS) Reports : $RPT"
 catch { set timing_library_read_without_power false }
 
-read_view_definition $SOC_ROOT/scripts/soc.view
+read_view_definition $view_file
 read_verilog $netlist
 set_top_module $DESIGN
 

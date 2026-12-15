@@ -66,5 +66,6 @@ package soc_uvm_pkg;
     `include "soc_full_selfcheck_test.sv"
     `include "soc_bootloader_test.sv"
     `include "soc_random_stress_test.sv"
+    `include "soc_cov_closure_test.sv"
 
 endpackage

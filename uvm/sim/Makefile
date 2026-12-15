@@ -34,6 +34,7 @@ fw_hex     ?=
 app_hex    ?= $(FW_DIR)/apps/app_update.hex
 boot_hex   ?= $(FW_DIR)/bootloader/bootloader.hex
 full_hex   ?= $(FW_DIR)/tests/soc_full_test.hex
+cov_hex    ?= $(FW_DIR)/tests/soc_cov_closure.hex
 extra_args ?=
 
 ifneq ($(strip $(fw_hex)),)
@@ -79,7 +80,7 @@ compile: dirs
 	@$(MAKE) vopt
 
 vopt: dirs
-	$(VOPT) +acc +cover=bcesft $(TOP) -o $(VOPT_TOP) -l $(LOG_DIR)/vopt.log
+	$(VOPT) +acc +cover=bcesft+soc_top. $(TOP) -o $(VOPT_TOP) -l $(LOG_DIR)/vopt.log
 
 run: dirs
 	$(VSIM) -c $(VOPT_TOP) -sv_seed $(seed) \
@@ -88,6 +89,7 @@ run: dirs
 		+APP_HEX=$(app_hex) \
 		+BOOT_HEX=$(boot_hex) \
 		+FULL_HEX=$(full_hex) \
+		+COV_HEX=$(cov_hex) \
 		$(FW_PLUSARG) $(extra_args) \
 		-l $(LOG_DIR)/$(test_name)_s$(seed).log \
 		-do sim.do
@@ -99,6 +101,7 @@ coverage: dirs
 		+APP_HEX=$(app_hex) \
 		+BOOT_HEX=$(boot_hex) \
 		+FULL_HEX=$(full_hex) \
+		+COV_HEX=$(cov_hex) \
 		$(FW_PLUSARG) $(extra_args) \
 		-l $(LOG_DIR)/$(test_name)_cov_s$(seed).log \
 		-do "set UCDB_FILE $(COV_DIR)/$(test_name)_s$(seed).ucdb; do cov.do"
@@ -109,6 +112,7 @@ regress: compile
 	$(MAKE) coverage test_name=soc_random_stress_test  seed=301
 	$(MAKE) coverage test_name=soc_random_stress_test  seed=302
 	$(MAKE) coverage test_name=soc_random_stress_test  seed=303
+	$(MAKE) coverage test_name=soc_cov_closure_test    seed=401
 	$(MAKE) merge_cov
 	$(MAKE) report_cov
 

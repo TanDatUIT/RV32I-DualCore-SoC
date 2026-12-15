@@ -1,0 +1,83 @@
+# ==============================================================================
+# soc_postcts.view - Post-CTS Per-View 2-Corner MMMC Configuration for Tempus
+# Project : SoC Physical Design Final Project (Cadence GPDK 45nm)
+# Corners : Setup -> slow_vdd1v0 (0.9V, 125C) + sram_2k_macro + soc_postcts_setup.sdc
+#           Hold  -> fast_vdd1v0 (1.1V,   0C) + sram_2k_macro + soc_postcts_hold.sdc
+# Env overrides (optional):
+#   SOC_SDC_SETUP, SOC_SDC_HOLD, PDK_ROOT / PDK, SOC_ROOT
+# ==============================================================================
+
+if {[info exists ::env(PDK_ROOT)]} {
+    set _pdk $::env(PDK_ROOT)
+} elseif {[info exists ::env(PDK)]} {
+    set _pdk $::env(PDK)
+} else {
+    error "PDK_ROOT is not set"
+}
+
+if {[info exists ::env(SOC_ROOT)]} {
+    set _soc $::env(SOC_ROOT)
+} else {
+    set _soc [file normalize [file join [file dirname [info script]] ..]]
+}
+
+# 1. Library Sets
+create_library_set -name lib_slow \
+    -timing [list \
+        $_pdk/lib/slow_vdd1v0_basiccells.lib \
+        $_pdk/lib/sram_2k_macro.lib]
+
+create_library_set -name lib_fast \
+    -timing [list \
+        $_pdk/lib/fast_vdd1v0_basicCells.lib \
+        $_pdk/lib/sram_2k_macro.lib]
+
+# 2. RC Corners
+create_rc_corner -name rc_worst -T 125
+create_rc_corner -name rc_best  -T 0
+
+# 3. Delay Corners
+create_delay_corner -name delay_corner_slow \
+    -library_set {lib_slow} \
+    -rc_corner   {rc_worst}
+
+create_delay_corner -name delay_corner_fast \
+    -library_set {lib_fast} \
+    -rc_corner   {rc_best}
+
+# 4. Per-View Post-CTS Constraint Modes
+if {[info exists ::env(SOC_SDC_SETUP)] && $::env(SOC_SDC_SETUP) ne ""} {
+    set _sdc_setup $::env(SOC_SDC_SETUP)
+} else {
+    set _sdc_setup $_soc/outputs/area_sweep/FP6_icg_eco2/soc_postcts_setup.sdc
+}
+
+if {[info exists ::env(SOC_SDC_HOLD)] && $::env(SOC_SDC_HOLD) ne ""} {
+    set _sdc_hold $::env(SOC_SDC_HOLD)
+} else {
+    set _sdc_hold $_soc/outputs/area_sweep/FP6_icg_eco2/soc_postcts_hold.sdc
+}
+
+if {![file exists $_sdc_setup]} {
+    error "Missing post-CTS setup SDC: $_sdc_setup"
+}
+if {![file exists $_sdc_hold]} {
+    error "Missing post-CTS hold SDC: $_sdc_hold"
+}
+
+puts "\[soc_postcts.view\] setup SDC : $_sdc_setup"
+puts "\[soc_postcts.view\] hold  SDC : $_sdc_hold"
+
+create_constraint_mode -name mode_setup -sdc_files [list $_sdc_setup]
+create_constraint_mode -name mode_hold  -sdc_files [list $_sdc_hold]
+
+# 5. Analysis Views (Setup Slow / Hold Fast)
+create_analysis_view -name view_setup \
+    -delay_corner    {delay_corner_slow} \
+    -constraint_mode {mode_setup}
+
+create_analysis_view -name view_hold \
+    -delay_corner    {delay_corner_fast} \
+    -constraint_mode {mode_hold}
+
+set_analysis_view -setup {view_setup} -hold {view_hold}
