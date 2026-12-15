@@ -4,9 +4,9 @@
 \chapter{GIỚI THIỆU ĐỀ TÀI VÀ YÊU CẦU THIẾT KẾ}
 
 \section{Đặt vấn đề và Mục tiêu đồ án}
-Trong quy trình thiết kế vi mạch tích hợp chuyên dụng (ASIC), khoảng cách từ mô tả phần cứng mức truyền thanh ghi (\textit{Register Transfer Level -- RTL}) đến bố cục mặt nạ vật lý chế tạo chip (\textit{GDSII}) đòi hỏi sự cân bằng khắt khe giữa ba chỉ số cốt lõi \textbf{PPA}: \textit{Power} (Công suất tiêu thụ), \textit{Performance} (Tần số hoạt động / Timing Closure) và \textit{Area} (Diện tích đế bán dẫn). Đồ án cuối khóa học phần \textbf{CE434.R11 -- Chuyên đề thiết kế vi mạch 1} đặt mục tiêu hiện thực hóa trọn vẹn dòng chảy \textit{RTL-to-GDSII} cho một hệ thống SoC dùng lõi bộ xử lý RISC-V RV32I tích hợp Hard Macro SRAM, khối tăng tốc phần cứng và các ngoại vi chuẩn trên tiến trình công nghệ \textbf{Cadence GPDK 45nm}.
+Trong quy trình thiết kế vi mạch tích hợp chuyên dụng (ASIC), chuyển từ mô tả phần cứng mức truyền thanh ghi (\textit{Register Transfer Level}, viết tắt RTL) sang bố cục mặt nạ vật lý (\textit{GDSII}) đòi hỏi cân bằng chặt chẽ ba chỉ số \textbf{PPA}: \textit{Power} (công suất tiêu thụ), \textit{Performance} (tần số hoạt động và đóng kín timing) và \textit{Area} (diện tích đế bán dẫn). Đồ án cuối khóa học phần \textbf{CE434.R11} (Chuyên đề thiết kế vi mạch 1) đặt mục tiêu hiện thực hóa trọn vẹn dòng chảy \textit{RTL-to-GDSII} cho một hệ thống SoC dùng lõi RISC-V RV32I tích hợp Hard Macro SRAM, khối tăng tốc phần cứng và các ngoại vi chuẩn trên tiến trình \textbf{Cadence GPDK 45nm}.
 
-Bên cạnh việc hoàn thành toàn bộ đặc tả bắt buộc của môn học, nhóm \textbf{PDK} chủ động mở rộng hệ thống lên kiến trúc \textbf{Dual-Core SMP RV32I} với \textbf{2 Hard Macro SRAM} tách Harvard, mạng bus đa chủ (\textit{3-Master Round-Robin}), bộ truyền \textbf{DMA}, cơ chế bảo mật khởi động (\textit{Secure UART Bootloader + HW CRC-32 + Boot-Lock}), Watchdog Timer, SPI Master 4 chế độ, và quy trình kiểm chứng -- tối ưu PPA hai góc PVT thực tế từ mức RTL đến mặt nạ GDSII và kiểm định sụt áp lưới nguồn Voltus.
+Bên cạnh việc đáp ứng đầy đủ đặc tả bắt buộc của môn học, nhóm \textbf{PDK} mở rộng thiết kế lên kiến trúc \textbf{Dual-Core SMP RV32I} với \textbf{2 Hard Macro SRAM} tách Harvard, mạng bus đa chủ (\textit{3-Master Round-Robin}), bộ truyền \textbf{DMA}, cơ chế bảo mật khởi động (\textit{Secure UART Bootloader + HW CRC-32 + Boot-Lock}), Watchdog Timer và SPI Master 4 chế độ. Toàn bộ hệ thống được kiểm chứng và tối ưu PPA trên hai góc PVT thực tế từ mức RTL đến mặt nạ GDSII, kèm phân tích sụt áp lưới nguồn trên Voltus.
 
 \section{Đối chiếu Yêu cầu Học phần và Phạm vi Hiện thực Mở rộng}
 
@@ -52,6 +52,6 @@ Báo cáo được tổ chức thành 6 chương:
   \item \textbf{Chương 2:} Phân tích nguồn gốc mã nguồn mở, quy trình chỉnh sửa--kết nối RTL kèm bằng chứng mã nguồn, lý giải quyết định kiến trúc (Dual-SRAM, Dual-Core, DMA), cách thực thi các tính năng mở rộng và bản đồ bộ nhớ.
   \item \textbf{Chương 3:} Trình bày chuỗi kiểm chứng chức năng đa tầng, chuẩn kiểm thử thực tế, kiểm tra từng phân hệ và luồng dữ liệu kiểm thử toàn trình.
   \item \textbf{Chương 4:} Mô tả chi tiết từng bước thực thi dòng chảy tổng hợp logic và thiết kế vật lý RTL-to-GDSII cùng giải thích sự phân bố theo 3 góc nhìn (vị trí vật lý trên Die, diện tích và công suất).
-  \item \textbf{Chương 5:} Phân tích chuyên sâu cơ sở chốt tần số $100\text{ MHz}$, thực nghiệm đánh đổi PPA Area--Power 7 điểm, đối chiếu Innovus--Tempus, phân tích sụt áp Voltus IR-Drop và giới hạn kit GPDK45.
+  \item \textbf{Chương 5:} Phân tích cơ sở chốt tần số $100\text{ MHz}$, thực nghiệm đánh đổi PPA Area--Power 7 điểm, đối chiếu Innovus với Tempus, phân tích sụt áp Voltus IR-Drop và giới hạn kit GPDK45.
   \item \textbf{Chương 6:} Tổng kết 10 tiêu chí nghiệm thu Sign-off, đối chứng tệp log/SHA-256, kiểm định chéo ECO và hướng phát triển.
 \end{itemize}
