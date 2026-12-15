@@ -20,7 +20,7 @@
   \item \textbf{Thiết kế lớp bọc Wrapper và các phân hệ mở rộng:} Xây dựng mới \texttt{sram\_ctrl.v} (bọc Hard Macro 1RW \texttt{sram\_2k\_macro} không có chân byte-enable thành slave hỗ trợ đọc/ghi word 2 chu kỳ và ghi byte/halfword theo cơ chế \textit{Read-Modify-Write} 4 chu kỳ), \texttt{accel\_wrapper.v} (bọc mảng Systolic $4\times 4$ kèm mạch \textit{Diagonal Skewing}, thanh ghi đóng gói \texttt{A\_PACK/B\_PACK} 4 byte cho DMA và tầng hậu xử lý ReLU / Shift / INT8 Clamp), mạng liên kết \texttt{soc\_bus.v}, bộ truyền \texttt{soc\_dma.v} và khối điều khiển bảo mật--đa lõi \texttt{soc\_sysctrl.v}.
 \end{itemize}
 
-Hình~\ref{fig:rtl_evidence} đối chứng trực tiếp trên terminal Kitty danh sách đầy đủ 16 tệp RTL tổng hợp trong \texttt{rtl/filelist\_soc.f}, kết quả chạy trực tiếp Verilator 5.029 (\texttt{./lint.sh}) và các dòng mã nguồn thực tế xác nhận các điểm chỉnh sửa đã nêu (\texttt{rv32i\_alu.v:32,52}, \texttt{soc\_uart.v:129}, \texttt{soc\_gpio.v:34--35}, \texttt{soc\_bus.v:176,181,206}).
+Hình~\ref{fig:rtl_evidence} đối chứng trực tiếp trên terminal Kitty danh sách đầy đủ 16 tệp RTL tổng hợp trong \texttt{rtl/filelist\_soc.f}, kết quả kiểm tra tĩnh Verilator 5.029 và các dòng mã nguồn thực tế xác nhận các điểm chỉnh sửa đã nêu (\texttt{rv32i\_alu.v:32,52}, \texttt{soc\_uart.v:129}, \texttt{soc\_gpio.v:34--35}, \texttt{soc\_bus.v:176,181,206}).
 
 \begin{figure}[H]
 \centering
@@ -29,7 +29,7 @@ Hình~\ref{fig:rtl_evidence} đối chứng trực tiếp trên terminal Kitty d
 \label{fig:rtl_evidence}
 \end{figure}
 
-\paragraph{Phân tích Hình~\ref{fig:rtl_evidence}:} Kịch bản \texttt{./lint.sh} gọi trực tiếp Verilator 5.029 ở chế độ kiểm tra tĩnh thuần túy (\texttt{--lint-only -Wall --sv --no-timing}) trên đúng $16$ tệp RTL tổng hợp của \texttt{rtl/filelist\_soc.f} cộng thêm $1$ mô hình hành vi \texttt{sim/sram\_2k\_macro.v} (tổng $17$ module đầu vào lint; khi biên dịch mô phỏng Xcelium kèm testbench \texttt{tb\_soc\_full.v} thì đạt $18$ unique modules / $38$ instances). Phần trích mã nguồn bên dưới xác nhận trực tiếp các điểm vá phần cứng thực tế: hợp nhất Shared Adder và Unified Barrel Shifter trong \texttt{rv32i\_alu.v}, sửa mốc Stop bit \texttt{4'd9} trong \texttt{soc\_uart.v}, tầng đồng bộ 2 flip-flop trong \texttt{soc\_gpio.v} và cơ chế lọc \textit{orphan-ready} trong \texttt{soc\_bus.v}.
+\paragraph{Phân tích Hình~\ref{fig:rtl_evidence}:} Luồng kiểm tra tĩnh gọi trực tiếp Verilator 5.029 (\texttt{--lint-only -Wall --sv --no-timing}) trên đúng $16$ tệp RTL tổng hợp của \texttt{rtl/filelist\_soc.f} cộng thêm $1$ mô hình hành vi \texttt{sim/sram\_2k\_macro.v} (tổng $17$ module đầu vào lint; khi biên dịch mô phỏng Xcelium kèm testbench \texttt{tb\_soc\_full.v} thì đạt $18$ unique modules / $38$ instances). Phần trích mã nguồn bên dưới xác nhận trực tiếp các điểm vá phần cứng thực tế: hợp nhất Shared Adder và Unified Barrel Shifter trong \texttt{rv32i\_alu.v}, sửa mốc Stop bit \texttt{4'd9} trong \texttt{soc\_uart.v}, tầng đồng bộ 2 flip-flop trong \texttt{soc\_gpio.v} và cơ chế lọc \textit{orphan-ready} trong \texttt{soc\_bus.v}.
 
 \subsection{Cơ chế Kết nối Hệ thống trong \texttt{soc\_top.v} và \texttt{soc\_bus.v}}
 Tất cả 16 module được tích hợp đồng bộ trong \texttt{rtl/soc\_top.v} trên miền xung nhịp đơn \texttt{i\_clk} (mục tiêu $100\text{ MHz}$) và kết nối với nhau qua giao thức bắt tay \texttt{req/ready} chuẩn hóa bởi \texttt{soc\_bus.v}:
