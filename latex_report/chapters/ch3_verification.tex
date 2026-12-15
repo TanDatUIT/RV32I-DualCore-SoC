@@ -71,7 +71,7 @@ Bảng~\ref{tab:uvm_arch} mô tả kiến trúc phân lớp của bộ testbench
 \label{tab:uvm_arch}
 \small
 \renewcommand{\arraystretch}{1.18}
-\begin{tabularx}{\linewidth}{|>{\bfseries\raggedright\arraybackslash}p{3.1cm}|>{\raggedright\arraybackslash}p{3.6cm}|X|}
+\begin{tabularx}{\linewidth}{|>{\bfseries\raggedright\arraybackslash}p{2.8cm}|>{\raggedright\arraybackslash}p{4.55cm}|X|}
 \hline
 \rowcolor{uitlight}
 Thành phần UVM & Tệp nguồn (\texttt{uvm/}) & Vai trò kích thích, giám sát và kiểm tra tự động \\
@@ -192,7 +192,7 @@ Dựa vào hình trên, ba khối báo cáo thể hiện kết quả kiểm ch�
 \label{fig:uvm_boot_stress_detail}
 \end{figure}
 
-Dựa vào hình trên, khung trên cùng trích trực tiếp kịch bản hồi quy UVM xác nhận toàn bộ dòng chảy kiểm chứng được tự động hóa nhất quán từ bước tối ưu \texttt{vopt} (\texttt{+cover=bcesft+soc\_top.}), chạy lần lượt $6$ seed (\texttt{101, 202, 301, 302, 303, 401}) trong mục tiêu \texttt{regress}, gộp cơ sở dữ liệu bằng \texttt{vcover merge} đến xuất báo cáo bằng \texttt{vcover report}. Khung giữa trích log \texttt{[SPI\_MON]} từ lượt chạy \texttt{soc\_cov\_closure\_test} (seed 401) chứng minh bộ giám sát giao thức SPI đã thu thập và đối chiếu chính xác toàn bộ \textbf{$40/40$ khung truyền} bao phủ đủ cả $4$ chế độ \texttt{(CPOL, CPHA)} kết hợp $2$ chế độ chọn chip \texttt{cs\_auto $\in \{0, 1\}$} và $4$ hệ số chia xung \texttt{div $\in \{0, 1, 2, 4\}$}. Khung cuối cùng tổng hợp \texttt{UVM Report Summary} trên cả $6/6$ lượt chạy: số thông điệp thực thi \texttt{UVM\_INFO} lần lượt là $110;\ 80;\ 43;\ 213;\ 215;\ 240$, trong khi \textbf{\texttt{UVM\_WARNING = 0}, \texttt{UVM\_ERROR = 0} và \texttt{UVM\_FATAL = 0}} đồng nhất trên toàn bộ bộ hồi quy.
+Dựa vào hình trên, khung trên cùng trích trực tiếp kịch bản hồi quy UVM xác nhận toàn bộ dòng chảy kiểm chứng được tự động hóa từ bước \texttt{vopt} (\texttt{+cover=bcesft+soc\_top.}), chạy lần lượt $6$ seed (\texttt{101, 202, 301, 302, 303, 401}) trong mục tiêu \texttt{regress}, gộp cơ sở dữ liệu bằng \texttt{vcover merge} đến xuất báo cáo bằng \texttt{vcover report}. Khung giữa trích log \texttt{[SPI\_MON]} từ lượt chạy \texttt{soc\_cov\_closure\_test} (seed 401) chứng minh bộ giám sát giao thức SPI đã thu thập và đối chiếu chính xác toàn bộ \textbf{$40/40$ khung truyền} bao phủ đủ cả $4$ chế độ \texttt{(CPOL, CPHA)} kết hợp $2$ chế độ chọn chip \texttt{cs\_auto $\in \{0, 1\}$} và $4$ hệ số chia xung \texttt{div $\in \{0, 1, 2, 4\}$}. Khung cuối cùng tổng hợp \texttt{UVM Report Summary} trên cả $6/6$ lượt chạy: số thông điệp thực thi \texttt{UVM\_INFO} lần lượt là $110;\ 80;\ 43;\ 213;\ 215;\ 240$, trong khi \textbf{\texttt{UVM\_WARNING = 0}, \texttt{UVM\_ERROR = 0} và \texttt{UVM\_FATAL = 0}} đồng nhất trên toàn bộ bộ hồi quy.
 
 \section{Phân tích Độ phủ Mã nguồn Theo Từng Module, SVA và Giải trình Khoảng trống Độ phủ}
 
