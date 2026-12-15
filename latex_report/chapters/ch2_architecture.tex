@@ -10,7 +10,7 @@
 \subsection{Kế thừa từ Mã nguồn mở (Open-Source / GitHub) và Các Chỉnh sửa Cốt lõi}
 \begin{itemize}[leftmargin=1.15cm, itemsep=3pt]
   \item \textbf{Kế thừa các khối IP nền tảng từ GitHub/Open-Source:} Nhóm tham khảo cấu trúc mã nguồn mở chuẩn hóa của lõi \textbf{RISC-V RV32I 5 tầng pipeline} (IF/ID/EX/MEM/WB), các ngoại vi chuẩn (\textbf{UART 8N1}, \textbf{Timer 32-bit}, \textbf{GPIO 16-bit}, \textbf{SPI Master 4-mode}), phần tử tính toán tích--cộng \textbf{PE (Processing Element)} của mảng Systolic $4\times 4$ và đa thức chuẩn \textbf{CRC-32 IEEE 802.3} (\texttt{0xEDB88320}), kết hợp Hard Macro \texttt{sram\_2k\_macro} do bộ môn cung cấp trong thư viện GPDK 45nm.
-  \item \textbf{Chuẩn hóa toàn bộ RTL cho quy trình tổng hợp và GLS:} Chuyển đổi và viết lại đồng bộ \textbf{16 tập tin RTL theo chuẩn Verilog-2001}, bổ sung cặp chỉ thị \texttt{`default\_nettype none / wire} ở 16/16 tập tin, quy ước đặt tên rõ hướng tín hiệu (\texttt{i\_/o\_/reg\_/w\_/LP\_/PR\_}), đưa toàn bộ thanh ghi về reset bất đồng bộ tích cực mức thấp \texttt{i\_resetn} (tránh lan truyền \texttt{'x'} ở Post-PnR GLS và đảm bảo sạch Scan-DRC), đạt \textbf{$0$ errors / $0$ warnings} khi kiểm tra bằng Verilator 5.029.
+  \item \textbf{Chuẩn hóa RTL phục vụ tổng hợp và mô phỏng hậu PnR:} Cả $16$ tệp mã nguồn được chuẩn hóa về chuẩn \textbf{Verilog-2001}, khai báo tường minh kiểu kết nối bằng chỉ thị \texttt{`default\_nettype none / wire} và thống nhất tiền tố định danh tín hiệu theo chiều, vai trò (\texttt{i\_}, \texttt{o\_}, \texttt{reg\_}, \texttt{w\_}, \texttt{LP\_}, \texttt{PR\_}). Toàn bộ thanh ghi sử dụng reset bất đồng bộ tích cực mức thấp (\texttt{i\_resetn}) để tránh lan truyền giá trị bất định \texttt{'x'} khi chạy mô phỏng mức cổng sau PnR, đồng thời đạt $0$ lỗi và $0$ cảnh báo khi kiểm tra tĩnh bằng Verilator 5.029.
   \item \textbf{Tối ưu và sửa lỗi phần cứng trên các khối kế thừa:}
     \begin{enumerate}[leftmargin=0.9cm, itemsep=2pt]
       \item \textit{Lõi CPU (\texttt{rv32i\_core.v}, \texttt{rv32i\_alu.v}, \texttt{rv32i\_regfile.v}):} Tách tín hiệu stall nửa trước và nửa sau pipeline để tránh deadlock khi gặp load-use hazard trên bus có độ trễ, đồng thời bổ sung mạch bảo toàn thanh ghi \texttt{ra} khi lệnh \texttt{JAL/JALR} theo ngay sau \texttt{LW/SW}. Trong ALU, nhóm hợp nhất bộ cộng chung (\textit{Shared Adder}) và bộ dịch hợp nhất (\textit{Unified Barrel Shifter}), giúp giảm \textbf{$27{,}7\%$} diện tích tổ hợp. Ngoài ra, RegFile có WB-to-ID bypass, còn lõi CPU bổ sung ngõ vào \texttt{i\_boot\_pc} (cho phép CPU1 khởi động tại địa chỉ lập trình được), reset mềm \texttt{i\_soft\_rst} và xung đếm lệnh hoàn tất \texttt{o\_instr\_retired}.
@@ -20,16 +20,16 @@
   \item \textbf{Thiết kế lớp bọc Wrapper và các phân hệ mở rộng:} Xây dựng mới \texttt{sram\_ctrl.v} (bọc Hard Macro 1RW \texttt{sram\_2k\_macro} không có chân byte-enable thành slave hỗ trợ đọc/ghi word 2 chu kỳ và ghi byte/halfword theo cơ chế \textit{Read-Modify-Write} 4 chu kỳ), \texttt{accel\_wrapper.v} (bọc mảng Systolic $4\times 4$ kèm mạch \textit{Diagonal Skewing}, thanh ghi đóng gói \texttt{A\_PACK/B\_PACK} 4 byte cho DMA và tầng hậu xử lý ReLU / Shift / INT8 Clamp), mạng liên kết \texttt{soc\_bus.v}, bộ truyền \texttt{soc\_dma.v} và khối điều khiển bảo mật--đa lõi \texttt{soc\_sysctrl.v}.
 \end{itemize}
 
-Hình~\ref{fig:rtl_evidence} đối chứng trực tiếp trên terminal Kitty danh sách đầy đủ 16 tệp RTL tổng hợp trong \texttt{rtl/filelist\_soc.f}, kết quả kiểm tra tĩnh Verilator 5.029 và các dòng mã nguồn thực tế xác nhận các điểm chỉnh sửa đã nêu (\texttt{rv32i\_alu.v:32,52}, \texttt{soc\_uart.v:129}, \texttt{soc\_gpio.v:34--35}, \texttt{soc\_bus.v:176,181,206}).
+Các điểm chỉnh sửa mã nguồn và kết quả kiểm tra tĩnh được tổng hợp tại Hình~\ref{fig:rtl_evidence}.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.96\linewidth]{rtl_evidence_kitty.png}
-\caption{Bằng chứng thực tế từ terminal Kitty (Arch Linux): danh mục 16 tệp RTL tổng hợp trong \texttt{rtl/filelist\_soc.f}, kết quả Verilator 5.029 lint ($0$ lỗi / $0$ cảnh báo) và trích xuất dòng mã nguồn các điểm chỉnh sửa cốt lõi.}
+\caption{Danh mục 16 tệp RTL tổng hợp, kết quả kiểm tra tĩnh Verilator 5.029 và các đoạn mã nguồn đã chỉnh sửa.}
 \label{fig:rtl_evidence}
 \end{figure}
 
-\paragraph{Phân tích Hình~\ref{fig:rtl_evidence}:} Luồng kiểm tra tĩnh gọi trực tiếp Verilator 5.029 (\texttt{--lint-only -Wall --sv --no-timing}) trên đúng $16$ tệp RTL tổng hợp của \texttt{rtl/filelist\_soc.f} cộng thêm $1$ mô hình hành vi \texttt{sim/sram\_2k\_macro.v} (tổng $17$ module đầu vào lint; khi biên dịch mô phỏng Xcelium kèm testbench \texttt{tb\_soc\_full.v} thì đạt $18$ unique modules / $38$ instances). Phần trích mã nguồn bên dưới xác nhận trực tiếp các điểm vá phần cứng thực tế: hợp nhất Shared Adder và Unified Barrel Shifter trong \texttt{rv32i\_alu.v}, sửa mốc Stop bit \texttt{4'd9} trong \texttt{soc\_uart.v}, tầng đồng bộ 2 flip-flop trong \texttt{soc\_gpio.v} và cơ chế lọc \textit{orphan-ready} trong \texttt{soc\_bus.v}.
+Dựa vào hình trên, luồng kiểm tra tĩnh chạy Verilator 5.029 (\texttt{--lint-only -Wall --sv --no-timing}) trên $16$ tệp RTL tổng hợp trong \texttt{rtl/filelist\_soc.f} cộng thêm $1$ mô hình hành vi \texttt{sim/sram\_2k\_macro.v}, tạo thành $17$ module đầu vào lint (khi mô phỏng Xcelium kèm testbench \texttt{tb\_soc\_full.v} thì tổng số là $18$ unique modules / $38$ instances). Phần trích mã ở nửa dưới cửa sổ terminal đối chứng đúng vị trí các điểm chỉnh sửa đã nêu tại \texttt{rv32i\_alu.v:32,52}, \texttt{soc\_uart.v:129}, \texttt{soc\_gpio.v:34--35} và \texttt{soc\_bus.v:176,181,206}.
 
 \subsection{Cơ chế Kết nối Hệ thống trong \texttt{soc\_top.v} và \texttt{soc\_bus.v}}
 Tất cả 16 module được tích hợp đồng bộ trong \texttt{rtl/soc\_top.v} trên miền xung nhịp đơn \texttt{i\_clk} (mục tiêu $100\text{ MHz}$) và kết nối với nhau qua giao thức bắt tay \texttt{req/ready} chuẩn hóa bởi \texttt{soc\_bus.v}:
@@ -90,7 +90,7 @@ Tất cả 16 module được tích hợp đồng bộ trong \texttt{rtl/soc\_to
 \label{fig:soc_arch}
 \end{figure}
 
-\paragraph{Phân tích Hình~\ref{fig:soc_arch}:} Sơ đồ khối mô tả cấu trúc phân tầng 3 lớp của \texttt{soc\_top}. Lớp trên gồm $3$ bộ chủ bus độc lập (\texttt{CPU0}, \texttt{CPU1} và \texttt{Simple DMA}) nối vào trục liên kết trung tâm \texttt{soc\_bus}. Lớp giữa đặt ba khối băng thông cao gồm hai Hard Macro SRAM tách kênh Harvard (\texttt{I-SRAM} và \texttt{D-SRAM}) cùng khối tăng tốc \texttt{Mini-NPU}. Lớp dưới gom $6$ ngoại vi ánh xạ bộ nhớ (MMIO) thuộc dải địa chỉ \texttt{0x2000\_0000}--\texttt{0x2000\_05FF}. Cách tách hai kênh I-Bus và D-Bus độc lập ngay trong \texttt{soc\_bus} cho phép chu kỳ nạp lệnh trên \texttt{I-SRAM} chạy đồng thời với luồng truyền ma trận của \texttt{DMA} từ \texttt{D-SRAM} sang \texttt{Mini-NPU}, đồng thời đặt điểm kiểm soát bảo mật \texttt{Boot-Lock} và lọc \textit{orphan-ready} tập trung tại một nút duy nhất.
+Dựa vào sơ đồ trên, cấu trúc phân tầng 3 lớp của \texttt{soc\_top} được tổ chức rõ rệt. Lớp trên gồm $3$ bộ chủ bus độc lập (\texttt{CPU0}, \texttt{CPU1} và \texttt{Simple DMA}) nối vào trục liên kết trung tâm \texttt{soc\_bus}. Lớp giữa đặt ba khối băng thông cao gồm hai Hard Macro SRAM tách kênh Harvard (\texttt{I-SRAM} và \texttt{D-SRAM}) cùng khối tăng tốc \texttt{Mini-NPU}. Lớp dưới gom $6$ ngoại vi ánh xạ bộ nhớ (MMIO) thuộc dải địa chỉ \texttt{0x2000\_0000}--\texttt{0x2000\_05FF}. Cách tách hai kênh I-Bus và D-Bus độc lập ngay trong \texttt{soc\_bus} cho phép chu kỳ nạp lệnh trên \texttt{I-SRAM} chạy đồng thời với luồng truyền ma trận của \texttt{DMA} từ \texttt{D-SRAM} sang \texttt{Mini-NPU}, đồng thời đặt điểm kiểm soát bảo mật \texttt{Boot-Lock} và lọc \textit{orphan-ready} tập trung tại một nút duy nhất.
 
 \section{Lý giải Quyết định Kiến trúc: Dual-SRAM, Dual-Core CPU và DMA}
 
@@ -131,7 +131,7 @@ Bảng~\ref{tab:rtl_modules} liệt kê đầy đủ cấu trúc 16 module RTL t
 \begin{tabularx}{\linewidth}{|>{\bfseries}p{2.9cm}|p{3.9cm}|X|}
 \hline
 \rowcolor{uitlight}
-Phân hệ & Tập tin RTL (\texttt{rtl/}) & Chức năng và đặc điểm vi kiến trúc \\
+Phân hệ & Tệp RTL (\texttt{rtl/}) & Chức năng và đặc điểm vi kiến trúc \\
 \hline
 Dual-Core RV32I (\texttt{u\_cpu0}, \texttt{u\_cpu1}) & \texttt{rv32i/rv32i\_core.v}, \texttt{rv32i\_alu.v}, \texttt{rv32i\_regfile.v} & 2 lõi 5 tầng IF/ID/EX/MEM/WB độc lập; tách stall front/back chống deadlock load-use; bảo toàn \texttt{ra} khi \texttt{JAL/JALR} sau \texttt{LW/SW}; ALU dùng Shared Adder + Unified Barrel Shifter (giảm $27{,}7\%$ diện tích); RegFile có async reset và WB-to-ID bypass; xuất \texttt{o\_instr\_retired}. \\
 \hline

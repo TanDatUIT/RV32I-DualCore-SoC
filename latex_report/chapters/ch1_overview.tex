@@ -41,7 +41,7 @@ Kiểm chứng và Tối ưu PPA & Synthesis, PnR, STA và đánh giá PPA. & Ch
 \section{Môi trường Công cụ EDA và Bố cục Báo cáo}
 Toàn bộ thực nghiệm phần cứng trong báo cáo được chạy trực tiếp trên hệ sinh thái công cụ thương mại và mã nguồn mở chuẩn hóa:
 \begin{itemize}[leftmargin=1.2cm, itemsep=2pt]
-  \item \textbf{Kiểm tra tĩnh mã nguồn RTL:} Verilator 5.029 (\texttt{--lint-only -Wall --sv --no-timing}) kiểm tra toàn bộ $16$ tập tin RTL tổng hợp cùng mô hình hành vi SRAM (\texttt{sim/sram\_2k\_macro.v}).
+  \item \textbf{Kiểm tra tĩnh mã nguồn RTL:} Verilator 5.029 (\texttt{--lint-only -Wall --sv --no-timing}) kiểm tra toàn bộ $16$ tệp RTL tổng hợp cùng mô hình hành vi SRAM (\texttt{sim/sram\_2k\_macro.v}).
   \item \textbf{Mô phỏng và Kiểm chứng chức năng:} Cadence Xcelium 24.03-s013 (mô phỏng RTL và Post-PnR GLS), Siemens QuestaSim-64 2021.2\_1 (\texttt{UVM-1.1d} + SVA + \texttt{vcover}), Cadence Conformal LEC 24.10 (kiểm tra tương đương hình thức).
   \item \textbf{Thiết kế Vật lý và Ký xác nhận (Sign-off):} Cadence Genus 21.10 (Logic Synthesis + ICG Clock Gating), Cadence Innovus 21.19-s058\_1 (Floorplan, PDN, Placement, CCOpt CTS, NanoRoute, ECO, RC Extraction, GDSII), Cadence Tempus 23.14-s089\_1 (Standalone 2-View MMMC STA + SI-Aware + Power) và Cadence Voltus 23.14 (Static IR-Drop, Ground Bounce và RLRP).
 \end{itemize}

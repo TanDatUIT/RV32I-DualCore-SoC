@@ -20,7 +20,7 @@ Thay vì dừng ở một mức đặt linh kiện đơn lẻ, nhóm \textbf{gi�
 
 \begin{table}[H]
 \centering
-\caption{Bảng đánh đổi PPA Area--Power gồm 7 kịch bản ở cố định $100\text{ MHz}$ (Innovus 21.19, GPDK 45nm, Post-Route 2-Corner OCV+CPPR).}
+\caption{Đánh đổi PPA Area--Power gồm 7 kịch bản ở cố định $100\text{ MHz}$ (Innovus 21.19, GPDK 45nm, Post-Route 2-Corner OCV+CPPR).}
 \label{tab:area_power_7pts}
 \setlength{\tabcolsep}{3.5pt}
 \renewcommand{\arraystretch}{1.24}
@@ -150,7 +150,7 @@ Hình~\ref{fig:area_power_curve}, Hình~\ref{fig:density_wall_wire}, Hình~\ref{
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.86\linewidth]{fp4_density_wall.png}
-\caption{Ảnh Innovus GUI vùng bão hòa \textit{Density Wall} ở \texttt{FP4\_u78} (\texttt{Core Density \#2} $90{,}88\%$, Wirelength $737{,}2\text{ mm}$, Setup WNS $-9{,}708\text{ ns}$): dây đi vòng leo dày lên các lớp cao \texttt{M6} Cam, \texttt{M7} Tím và \texttt{M8} Cyan.}
+\caption{Bố cục định tuyến vùng bão hòa \textit{Density Wall} tại cấu hình \texttt{FP4\_u78} trên Innovus.}
 \label{fig:fp4_density_wall}
 \end{figure}
 
@@ -159,7 +159,7 @@ Hình~\ref{fig:area_power_curve}, Hình~\ref{fig:density_wall_wire}, Hình~\ref{
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.86\linewidth]{fp6_routing_hero.png}
-\caption{Ảnh Innovus GUI điểm tối ưu toàn cục \texttt{FP6\_icg\_u65} (\texttt{Core Density \#2} $73{,}40\%$ / \texttt{Row Density} $74{,}08\%$, Wirelength $461{,}3\text{ mm}$, Innovus Setup WNS $+0{,}034\text{ ns}$, $0\text{ DRC}$): định tuyến gọn tầng thấp/trung \texttt{M1}--\texttt{M6}. Mã màu lớp kim loại: \texttt{M1} Xanh dương, \texttt{M2} Đỏ, \texttt{M3} Xanh lá, \texttt{M4} Vàng, \texttt{M5} Nâu, \texttt{M6} Cam, \texttt{M7} Tím, \texttt{M8} Cyan.}
+\caption{Bố cục định tuyến tại điểm tối ưu toàn cục \texttt{FP6\_icg\_u65} trên Innovus.}
 \label{fig:fp6_routing_cmp}
 \end{figure}
 
@@ -231,29 +231,29 @@ Toàn vẹn lưới (Grid Integrity) & \textbf{0 Errors, 0 Warnings} & $0$ Missi
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.78\linewidth]{voltus_fp6_vdd_ir.png}
-\caption{Bản đồ phân bố sụt áp tĩnh \texttt{VDD Static IR Drop} từ Cadence Voltus 23.14 (\texttt{techonly.cl}, \texttt{-accuracy hd}) trên \texttt{FP6\_icg\_u65}: Max $0{,}176\text{ mV}$ trên Metal1 ($0{,}185\text{ mV}$ toàn mạng, $0{,}020\%\ \text{VDD}$), $0$ vi phạm.}
+\caption{Bản đồ phân bố sụt áp tĩnh \texttt{VDD Static IR Drop} trên \texttt{FP6\_icg\_u65}.}
 \label{fig:voltus_vdd_ir}
 \end{figure}
 
-\paragraph{Phân tích Hình~\ref{fig:voltus_vdd_ir} (\texttt{VDD Static IR Drop}):} Trên thang màu bên phải, tất cả các bậc điện áp đều hiển thị $0{,}900\text{ V}$ do tổng độ sụt áp cực đại toàn chip dưới $0{,}2\text{ mV}$ ($0{,}176\text{ mV}$ tại lớp tải \texttt{Metal1}, tương đương $0{,}020\%\ \text{VDD}$, nhỏ hơn $255\times$ so với ngưỡng $45\text{ mV}$). Hình thái phân bố có dạng đồng tâm rất rõ: 4 góc đặt nguồn áp lý tưởng trên vòng nguồn \texttt{Metal11} giữ màu xanh lá/vàng (điện áp sát $0{,}900\text{ V}$), trong khi vùng đỏ sẫm ($8\%$ số node lưới) tập trung ở chính giữa nửa dưới chip, trùng khớp vị trí hội tụ mật độ chuyển mạch cao của \texttt{u\_cpu1}, \texttt{u\_bus} và cạnh tiếp giáp \texttt{u\_cpu0}/\texttt{u\_accel}. Hai góc trên-trái và trên-phải của 2 Hard Macro SRAM không có ray stdcell \texttt{Metal1} đi qua mà được cấp điện trực tiếp từ Block Rings \texttt{Metal5/Metal6} nối lên Stripes \texttt{M8/M9}.
+Dựa vào hình trên, tất cả các bậc điện áp trên thang màu bên phải đều hiển thị $0{,}900\text{ V}$ do tổng độ sụt áp cực đại toàn chip dưới $0{,}2\text{ mV}$ ($0{,}176\text{ mV}$ tại lớp tải \texttt{Metal1} và $0{,}185\text{ mV}$ toàn mạng, tương đương $0{,}020\%\ \text{VDD}$, nhỏ hơn $255\times$ so với ngưỡng $45\text{ mV}$). Hình thái phân bố có dạng đồng tâm rất rõ: 4 góc đặt nguồn áp lý tưởng trên vòng nguồn \texttt{Metal11} giữ màu xanh lá/vàng (điện áp sát $0{,}900\text{ V}$), trong khi vùng đỏ sẫm ($8\%$ số node lưới) tập trung ở chính giữa nửa dưới chip, trùng khớp vị trí hội tụ mật độ chuyển mạch cao của \texttt{u\_cpu1}, \texttt{u\_bus} và cạnh tiếp giáp \texttt{u\_cpu0}/\texttt{u\_accel}. Hai góc trên-trái và trên-phải của 2 Hard Macro SRAM không có ray stdcell \texttt{Metal1} đi qua mà được cấp điện trực tiếp từ Block Rings \texttt{Metal5/Metal6} nối lên Stripes \texttt{M8/M9}.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.78\linewidth]{voltus_fp6_vss_bounce.png}
-\caption{Bản đồ phân bố nhiễu đất \texttt{VSS Ground Bounce} từ Cadence Voltus 23.14 trên \texttt{FP6\_icg\_u65}: Avg $0{,}139\text{ mV}$, Max $0{,}199\text{ mV}$, $0$ vi phạm.}
+\caption{Bản đồ phân bố nhiễu đất \texttt{VSS Ground Bounce} trên \texttt{FP6\_icg\_u65}.}
 \label{fig:voltus_vss_bounce}
 \end{figure}
 
-\paragraph{Phân tích Hình~\ref{fig:voltus_vss_bounce} (\texttt{VSS Ground Bounce}):} Bản đồ dội đất thể hiện chính xác mức nâng thế trên lưới \texttt{VSS}. Chỉ $1\%$ node sát 4 pad đất góc nằm trong dải $4{,}1\text{--}24{,}9\ \mu\text{V}$ (xanh lá), $75\%$ diện tích lõi nằm trong khoảng $0{,}100\text{--}0{,}174\text{ mV}$ (vàng--cam), còn $12\%$ node tại vùng tâm đạt đỉnh $0{,}174\text{--}0{,}199\text{ mV}$ (đỏ sẫm), với giá trị trung bình toàn chip chỉ $0{,}139\text{ mV}$. Hình thái đối xứng sát với bản đồ \texttt{VDD} (tổng sụt áp hiệu dụng \texttt{EIV Drop} = \texttt{VDD + VSS} trung bình $0{,}288\text{ mV}$, cực đại $0{,}384\text{ mV} = 0{,}043\%\ \text{VDD}$, nhỏ hơn $117\times$ trần $5\%$), cho thấy đường cấp nguồn và đường hồi đất cân bằng, không có điểm nâng thế đất cục bộ.
+Dựa vào hình trên, bản đồ dội đất thể hiện chính xác mức nâng thế trên lưới \texttt{VSS}. Chỉ $1\%$ node sát 4 pad đất góc nằm trong dải $4{,}1\text{--}24{,}9\ \mu\text{V}$ (xanh lá), $75\%$ diện tích lõi nằm trong khoảng $0{,}100\text{--}0{,}174\text{ mV}$ (vàng--cam), còn $12\%$ node tại vùng tâm đạt đỉnh $0{,}174\text{--}0{,}199\text{ mV}$ (đỏ sẫm), với giá trị trung bình toàn chip chỉ $0{,}139\text{ mV}$. Hình thái đối xứng sát với bản đồ \texttt{VDD} (tổng sụt áp hiệu dụng \texttt{EIV Drop} = \texttt{VDD + VSS} trung bình $0{,}288\text{ mV}$, cực đại $0{,}384\text{ mV} = 0{,}043\%\ \text{VDD}$, nhỏ hơn $117\times$ trần $5\%$), cho thấy đường cấp nguồn và đường hồi đất cân bằng, không có điểm nâng thế đất cục bộ.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.78\linewidth]{voltus_fp6_vdd_rlrp.png}
-\caption{Bản đồ phân bố trở kháng đường nguồn \texttt{VDD RLRP} từ Cadence Voltus 23.14 trên \texttt{FP6\_icg\_u65}: Min $1{,}36\ \Omega$, Avg $6{,}17\ \Omega$, Max $11{,}11\ \Omega$.}
+\caption{Bản đồ phân bố trở kháng đường nguồn \texttt{VDD RLRP} trên \texttt{FP6\_icg\_u65}.}
 \label{fig:voltus_vdd_rlrp}
 \end{figure}
 
-\paragraph{Phân tích Hình~\ref{fig:voltus_vdd_rlrp} (\texttt{VDD RLRP}: điện trở hiệu dụng tới nguồn cấp) và tác động của ICG:} Hình bản đồ \texttt{RLRP} bộc lộ trực quan cấu trúc vật lý của lưới PDN:
+Dựa vào hình trên, bản đồ trở kháng đường nguồn \texttt{VDD RLRP} (điện trở hiệu dụng tới nguồn cấp) bộc lộ trực quan cấu trúc vật lý của lưới PDN và tác động của ICG:
 \begin{itemize}[leftmargin=1.15cm, itemsep=2pt]
   \item \textbf{Hai vùng vuông xanh lá đồng nhất ở góc trên:} Chính là 2 Hard Macro \texttt{sram\_2k\_macro} có trở kháng đường nguồn thấp nhất ($1{,}36\text{--}2{,}58\ \Omega$) nhờ được bao quanh bởi Block Rings rộng $2{,}0\ \mu\text{m}$ trên \texttt{Metal5/Metal6} nối via trực tiếp lên lưới tầng cao.
   \item \textbf{Mẫu sọc dọc xanh--vàng--đỏ xen kẽ trong vùng Standard Cell:} Các dải sọc dọc màu xanh lá/vàng trở kháng thấp ($2{,}58\text{--}5{,}02\ \Omega$) trùng khớp chính xác với chu kỳ bước $25{,}0\ \mu\text{m}$ của các thanh \textbf{Power Stripes dọc \texttt{Metal8}} (nơi dòng thả thẳng qua chồng via xuống ray \texttt{Metal1}). Ngược lại, các dải cam/đỏ ($8{,}67\text{--}11{,}11\ \Omega$, trong đó chỉ $2\%$ số cell thuộc dải đỉnh $9{,}89\text{--}11{,}11\ \Omega$) nằm ngay chính giữa khoảng cách hai thanh Stripe \texttt{Metal8}, nơi dòng phải chạy ngang xa nhất dọc theo ray \texttt{Metal1} hẹp. Điều này xác nhận lưới PDN sạch đứt gãy via; đồng thời chỉ ra rằng bước Stripe $25\ \mu\text{m}$ là yếu tố chi phối chính giá trị đỉnh \texttt{RLRP}.

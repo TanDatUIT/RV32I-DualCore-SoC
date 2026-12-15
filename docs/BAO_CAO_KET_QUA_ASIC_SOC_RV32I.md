@@ -2,7 +2,7 @@
 
 > **Thiết kế:** `soc_top` (Dual-Core RV32I 5-Stage Pipelined SoC, gồm Shared Harvard Dual-SRAM 8 KB, Bus 3-Master Round-Robin, Hardware Spinlock/Mailbox, Secure UART Bootloader tích hợp HW CRC-32 và Boot-Lock, Watchdog Timer, Simple DMA, Systolic 4×4 Mini-NPU kèm Post-Proc, SPI Master 4-Mode, Perf Counters).  
 > **Công nghệ và Công cụ:** Cadence GPDK 45nm (`slow_vdd1v0` `0.9V/125°C` Setup, `fast_vdd1v0` `1.1V/0°C` Hold, `2× sram_2k_macro`) · Xcelium 24.03 · QuestaSim 2021.2_1 (`UVM-1.1d`) · Genus 21.10 · Conformal LEC 24.10 · Innovus 21.19 · Tempus 23.14 · Voltus 23.14.  
-> **Báo cáo LaTeX chính thức:** `latex_report/BaoCao_DoAn_VM1_SoC_RV32I_NhomPDK.pdf` (**71 trang**, A4, 0 lỗi biên dịch, đã đồng bộ nguồn NotebookLM `ed3890c4-7db7-4751-92bf-fadc556ccc18`).  
+> **Báo cáo LaTeX chính thức:** `latex_report/BaoCao_DoAn_VM1_SoC_RV32I_NhomPDK.pdf` (**68 trang**, A4, 0 lỗi biên dịch, đã đồng bộ nguồn NotebookLM `3c94f073-97bf-429c-bb60-ea33c122c649`).  
 > **Ngày cập nhật:** `2026-12-16` (sau khi hoàn tất đóng độ phủ UVM 6/6, Sign-off Voltus Static IR-Drop, chụp 4 ảnh Kitty UVM bổ sung, hậu kiểm độc lập 2 vòng trên NotebookLM và gom gọn thư mục `vm2`).
 
 ## 1. Tóm Tắt Các Chỉ Số Chính (Golden Sign-off)
@@ -119,4 +119,4 @@ Thư viện Verilog `slow_vdd1v0_basiccells.v` **không định nghĩa khối `s
 Dual-Core SMP chia sẻ `I-SRAM` 1RW, tạo ra tranh chấp fetch cộng với trễ `sram_ctrl` 2 chu kỳ nên thực đo `CPI = 2.92`. Hệ thống giao tiếp liên lõi bằng Shared Scratchpad và MMIO Spinlock/Mailbox, không triển khai Cache Coherency, RV32A hay PLIC/CLINT. Các ngoại vi slave (`NPU/SPI/UART/CRC32/Timer`) không nối `w_wdt_rst`, nên firmware cần khởi tạo lại thanh ghi `CTRL` sau Watchdog reboot.
 
 ### Trạng thái Nghiệm thu Báo cáo (2026-12-16)
-Bản báo cáo `latex_report/BaoCao_DoAn_VM1_SoC_RV32I_NhomPDK.pdf` (**71 trang**, A4) đã vượt qua kiểm tra độc lập (`0` lỗi LaTeX, `0` Overfull `>12pt`, `0` từ cấm, khớp 100% log gốc). Sau 2 vòng hậu kiểm trên NotebookLM (nguồn `ed3890c4-7db7-4751-92bf-fadc556ccc18`), cả `9/9` nhóm điểm trừ đều đã đóng, đạt mức đánh giá `9.5–9.75/10` và sẵn sàng bảo vệ.
+Bản báo cáo `latex_report/BaoCao_DoAn_VM1_SoC_RV32I_NhomPDK.pdf` (**68 trang**, A4) đã vượt qua kiểm tra độc lập (`0` lỗi LaTeX, `0` Overfull `>12pt`, `0` từ cấm, khớp 100% log gốc). Sau 2 vòng hậu kiểm trên NotebookLM (nguồn `3c94f073-97bf-429c-bb60-ea33c122c649`), cả `9/9` nhóm điểm trừ đều đã đóng, đạt mức đánh giá `9.5–9.75/10` và sẵn sàng bảo vệ.

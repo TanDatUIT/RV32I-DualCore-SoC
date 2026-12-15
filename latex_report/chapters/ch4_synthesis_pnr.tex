@@ -8,7 +8,7 @@
 \paragraph{Quy trình thực thi từng bước trên Cadence Genus:} Kịch bản \texttt{scripts/run\_genus\_soc.tcl} được thực thi qua lệnh \texttt{genus -no\_gui -files scripts/run\_genus\_soc.tcl}, chạy tuần tự 5 bước chuẩn hóa để chuyển 16 tệp RTL sang gate-level netlist:
 \begin{enumerate}[leftmargin=1.15cm, itemsep=2pt]
   \item \textbf{Nạp thư viện công nghệ:} Đọc tệp \texttt{slow\_vdd1v0\_basiccells.lib} (thư viện \textit{single-Vt}, $0{,}9\text{ V}, 125^\circ\text{C}$, \texttt{leakage\_power\_unit: 1pW}) và thư viện macro \texttt{sram\_2k\_macro.lib} (góc danh định duy nhất $1{,}0\text{ V}, 25^\circ\text{C}$, \texttt{leakage\_power\_unit: 1nW} trong bộ kit học thuật GPDK45) bằng \texttt{read\_libs}. Khi bật \texttt{SOC\_ENABLE\_ICG=1}, mở khóa \texttt{dont\_use false} cho nhóm tế bào khóa xung \texttt{TLATNTSCAX*}/\texttt{TLATNCAX*} và kích hoạt thuộc tính \texttt{lp\_insert\_clock\_gating true}.
-  \item \textbf{Đọc RTL và kiểm tra cấu trúc:} Nạp danh sách 16 tập tin trong \texttt{rtl/filelist\_soc.f} bằng \texttt{read\_hdl -language v2001}, dựng phân cấp thiết kế \texttt{elaborate soc\_top} và xác minh không tồn tại module khuyết bằng \texttt{check\_design -unresolved} (bắt buộc $0$ unresolved).
+  \item \textbf{Đọc RTL và kiểm tra cấu trúc:} Nạp danh sách 16 tệp trong \texttt{rtl/filelist\_soc.f} bằng \texttt{read\_hdl -language v2001}, dựng phân cấp thiết kế \texttt{elaborate soc\_top} và xác minh không tồn tại module khuyết bằng \texttt{check\_design -unresolved} (bắt buộc $0$ unresolved).
   \item \textbf{Áp ràng buộc thời gian và bảo vệ macro:} Đọc \texttt{sdc/soc.sdc} (định nghĩa xung nhịp \texttt{clk} theo \texttt{SOC\_CLK\_PERIOD}, uncertainty Setup $1{,}5\%$ / Hold $0{,}5\%$, I/O delay $1{,}0\text{ ns}$ max / $0{,}2\text{ ns}$ min, driving cell \texttt{INVX2}, load $0{,}05\text{ pF}$, \texttt{max\_transition} $0{,}28\text{ ns}$, \texttt{max\_capacitance} $0{,}25\text{ pF}$), đặt \texttt{ideal\_network} cho \texttt{i\_resetn} và khóa bảo vệ 2 SRAM macro bằng \texttt{set\_dont\_touch [get\_cells -hier *sram\_macro*] true}.
   \item \textbf{Tổng hợp 3 tầng nỗ lực cao:} Chạy tuần tự \texttt{syn\_generic} $\to$ \texttt{syn\_map} $\to$ \texttt{syn\_opt} với effort \texttt{high}, bật \texttt{boundary\_optimization} và \texttt{resource\_sharing}.
   \item \textbf{Làm sạch netlist và xuất báo cáo:} Khử các câu lệnh \texttt{assign} để tương thích hoàn toàn với Innovus, xuất netlist (\texttt{soc\_syn\_icg.v}), tệp ràng buộc sau tổng hợp (\texttt{soc\_syn\_icg.sdc}) cùng các báo cáo QoR, diện tích, công suất và clock gating. \textit{Dấu hiệu thành công:} $0$ lỗi unresolved, Setup $\text{WNS} \ge 0\text{ ns}$, $\text{TNS}=0\text{ ns}$ và Conformal LEC RTL $\to$ Netlist đạt $0$ Non-equivalent.
@@ -71,7 +71,7 @@
 \label{fig:genus_power}
 \end{figure}
 
-\paragraph{Phân tích Hình~\ref{fig:genus_power}:} Khi giảm tần số từ $250\text{ MHz}$ xuống $100\text{ MHz}$ (không ICG), công suất ước lượng giảm tuyến tính từ $5{,}5978\text{ mW}$ xuống $2{,}1639\text{ mW}$. Tại kịch bản thứ 5 bật ICG Clock Gating ở $100\text{ MHz}$, công suất tiếp tục giảm \textbf{$70{,}02\%$} xuống còn \textbf{$0{,}6488\text{ mW}$}. Báo cáo clock gating của Genus xác nhận chèn chính xác \textbf{161 cell ICG} (\texttt{TLATNTSCAX*}), khóa xung nhịp cho \textbf{4.611 / 4.892 flip-flop ($94{,}26\%$)}, đạt mức tiết kiệm chuyển mạch trung bình $78{,}88\%$ (tổng \texttt{Sequential Instance Count} trong báo cáo QoR gồm $4.895 = 4.893$ DFF + $2$ SRAM ở bản Base và $5.055 = 4.892$ DFF + $161$ ICG + $2$ SRAM ở bản ICG). Đáng lưu ý, Setup WNS tại $100\text{ MHz}$ thay đổi từ $+1{,}3154\text{ ns}$ (Base) xuống $+0{,}3001\text{ ns}$ (ICG) không phải do tắc nghẽn nhánh enable (nhóm \texttt{cg\_enable\_group\_clk} vẫn dư tới $+5{,}4241\text{ ns}$ theo báo cáo QoR). Khi bật tối ưu công suất ICG, Genus đánh đổi phần dự phòng thời gian dư thừa sang chọn các cổng kích thước nhỏ hơn (\texttt{DFFRX1}, \texttt{AND2X1}, \texttt{INVX1}) và thay thế bộ ghép kênh hồi tiếp giữ dữ liệu 2-vào-1 bằng $161$ cell ICG dùng chung. Nhờ đó, tổng diện tích cell giảm mạnh \textbf{$9{,}53\%$} (từ $81.852{,}4\ \mu\text{m}^2$ xuống $74.051{,}1\ \mu\text{m}^2$) mà vẫn đóng dương gọn tại $10{,}0\text{ ns}$.
+Dựa vào biểu đồ trên, khi giảm tần số từ $250\text{ MHz}$ xuống $100\text{ MHz}$ (không ICG), công suất ước lượng giảm tuyến tính từ $5{,}5978\text{ mW}$ xuống $2{,}1639\text{ mW}$. Tại kịch bản thứ 5 bật ICG Clock Gating ở $100\text{ MHz}$, công suất tiếp tục giảm \textbf{$70{,}02\%$} xuống còn \textbf{$0{,}6488\text{ mW}$}. Báo cáo clock gating của Genus xác nhận chèn chính xác \textbf{161 cell ICG} (\texttt{TLATNTSCAX*}), khóa xung nhịp cho \textbf{4.611 / 4.892 flip-flop ($94{,}26\%$)}, đạt mức tiết kiệm chuyển mạch trung bình $78{,}88\%$ (tổng \texttt{Sequential Instance Count} trong báo cáo QoR gồm $4.895 = 4.893$ DFF + $2$ SRAM ở bản Base và $5.055 = 4.892$ DFF + $161$ ICG + $2$ SRAM ở bản ICG). Đáng lưu ý, Setup WNS tại $100\text{ MHz}$ thay đổi từ $+1{,}3154\text{ ns}$ (Base) xuống $+0{,}3001\text{ ns}$ (ICG) không phải do tắc nghẽn nhánh enable (nhóm \texttt{cg\_enable\_group\_clk} vẫn dư tới $+5{,}4241\text{ ns}$ theo báo cáo QoR). Khi bật tối ưu công suất ICG, Genus đánh đổi phần dự phòng thời gian dư thừa sang chọn các cổng kích thước nhỏ hơn (\texttt{DFFRX1}, \texttt{AND2X1}, \texttt{INVX1}) và thay thế bộ ghép kênh hồi tiếp giữ dữ liệu 2-vào-1 bằng $161$ cell ICG dùng chung. Nhờ đó, tổng diện tích cell giảm mạnh \textbf{$9{,}53\%$} (từ $81.852{,}4\ \mu\text{m}^2$ xuống $74.051{,}1\ \mu\text{m}^2$) mà vẫn đóng dương gọn tại $10{,}0\text{ ns}$.
 
 \section{Quy trình Thiết kế Vật lý Từng Bước (2-Corner MMMC trên Cadence Innovus 21.19)}
 
@@ -161,7 +161,7 @@ Quan sát trực tiếp các ảnh bố cục vật lý của bản \texttt{FP6\
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.86\linewidth]{fp6_modules_pure.png}
-\caption{Phân bố vị trí vật lý các phân hệ theo \texttt{soc\_top\_final.def} trên Innovus GUI (\texttt{FP6\_icg\_u65}, Die $369{,}00 \times 366{,}89\ \mu\text{m}$, $100\text{ MHz}$). \textbf{Chú thích màu:} Hồng/Xám ($2\times$ SRAM Macro), Cyan (\texttt{u\_cpu0}: $1.611$ cells), Vàng (\texttt{u\_cpu1}: $1.638$), Xanh lá (\texttt{u\_accel} Mini-NPU: $3.293$), Đỏ (\texttt{u\_dma}: $291$), Tím (\texttt{u\_bus}: $110$), Cam (\texttt{u\_sysctrl}: $269$), Xanh đậm (ngoại vi và stdcells).}
+\caption{Phân bố vị trí vật lý các phân hệ chức năng trên Die của cấu hình tối ưu \texttt{FP6\_icg\_u65} ($100\text{ MHz}$).}
 \label{fig:fp6_modules}
 \end{figure}
 
@@ -170,23 +170,23 @@ Quan sát trực tiếp các ảnh bố cục vật lý của bản \texttt{FP6\
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.86\linewidth]{fp6_icg_clock_pure.png}
-\caption{Phân bố mạng cây xung nhịp (Cyan, $196$ buffers) nuôi $161$ tế bào khóa xung \texttt{ICG} (\texttt{TLATNTSCAX*}, màu Vàng) khóa $94{,}26\%$ flip-flop trên \texttt{FP6\_icg\_u65}.}
+\caption{Phân bố mạng cây xung nhịp và $161$ tế bào khóa xung \texttt{ICG} trên cấu hình \texttt{FP6\_icg\_u65}.}
 \label{fig:fp6_icg_clock}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.94\linewidth]{fp6_ctd_split.png}
-\caption{Cửa sổ CCOpt Clock Tree Debugger (\texttt{ctd\_win}, Skew $0{,}119\text{ ns}$ Slow / $0{,}046\text{ ns}$ Fast) đối chiếu cùng mặt bằng Die \texttt{FP6\_icg\_u65}.}
+\caption{Đồ thị phân nhánh cây xung nhịp trên công cụ CCOpt Clock Tree Debugger và mặt bằng Die \texttt{FP6\_icg\_u65}.}
 \label{fig:fp6_ctd_split}
 \end{figure}
 
-\paragraph{3. Phân bố định tuyến theo lớp kim loại (Hình~\ref{fig:fp6_routing_hero}):} Nhờ mật độ tế bào hoạt động ở ngưỡng cân bằng (\texttt{Core Density \#2} $= 73{,}40\%$, tương ứng \texttt{Placement Row Density} $= 74{,}08\%$), bộ định tuyến NanoRoute giải quyết gọn toàn bộ liên kết tín hiệu chủ yếu trên các lớp thấp và trung (\texttt{Metal1}--\texttt{Metal6}) với $0{,}00\%$ tràn GCell, tổng chiều dài dây ngắn nhất ($461{,}3\text{ mm}$) và giữ trọn các lớp kim loại dày phía trên (\texttt{Metal8}--\texttt{Metal11}) thông thoáng cho lưới phân phối nguồn PDN.
+\paragraph{3. Phân bố định tuyến theo lớp kim loại (Hình~\ref{fig:fp6_routing_hero}):} Nhờ mật độ tế bào hoạt động ở ngưỡng cân bằng (\texttt{Core Density \#2} $= 73{,}40\%$, tương ứng \texttt{Placement Row Density} $= 74{,}08\%$), bộ định tuyến NanoRoute giải quyết gọn toàn bộ liên kết tín hiệu chủ yếu trên các lớp thấp và trung (\texttt{Metal1}--\texttt{Metal6}) với $0{,}00\%$ tràn GCell, tổng chiều dài dây ngắn nhất ($461{,}3\text{ mm}$) và giữ trọn các lớp kim loại dày phía trên (\texttt{Metal8}--\texttt{Metal11}) thông thoáng cho lưới phân phối nguồn PDN. Trên các hình định tuyến Innovus, màu lớp kim loại theo quy ước lần lượt là \texttt{M1} Xanh dương, \texttt{M2} Đỏ, \texttt{M3} Xanh lá, \texttt{M4} Vàng, \texttt{M5} Nâu, \texttt{M6} Cam, \texttt{M7} Tím và \texttt{M8} Cyan.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.86\linewidth]{fp6_routing_hero.png}
-\caption{Layout Sign-off hoàn chỉnh của \texttt{FP6\_icg\_u65} (\texttt{0 DRC/Ant/Conn}, \texttt{Setup WNS $+0{,}034\text{ ns}$}, dây định tuyến gọn ở \texttt{M1}--\texttt{M6}). \textbf{Chú thích lớp kim loại:} \texttt{M1} Xanh dương, \texttt{M2} Đỏ, \texttt{M3} Xanh lá, \texttt{M4} Vàng, \texttt{M5} Nâu, \texttt{M6} Cam, \texttt{M7} Tím, \texttt{M8} Cyan.}
+\caption{Layout hoàn chỉnh sau Sign-off của cấu hình tối ưu \texttt{FP6\_icg\_u65}.}
 \label{fig:fp6_routing_hero}
 \end{figure}
 
