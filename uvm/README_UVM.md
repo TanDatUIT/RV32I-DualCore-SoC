@@ -13,7 +13,7 @@ Bộ testbench **UVM 1.2 / QuestaSim** đầy đủ cho **Dual-Core RV32I SoC** 
 | `uvm/tb/soc_uvm_pkg.sv` | Master UVM package nạp TLM, Config, 4 Agents, Scoreboard, 8 Covergroups, Sequences và 4 Tests |
 | `uvm/tb/tb_soc_uvm_top.sv` | Top testbench khởi tạo `soc_top #(.PR_UART_CLKS_PER_BIT(16))`, `bind soc_sva`, nối `pin_if`/`tap_if` và gọi `run_test()` |
 | `uvm/sim/{Makefile,sim.do,cov.do}` | Bộ lệnh biên dịch (`vlog -sv`), tối ưu (`vopt +acc +cover=bcesft`), chạy batch (`vsim -c -coverage`), gộp & xuất báo cáo (`vcover`) |
-| `uvm/scripts/{push_to_vm2.sh,run_vm2.sh,pull_vm2_logs.sh}` | Đồng bộ lên `vm2:~/RV32I`, kích hoạt mô phỏng từ xa, kéo log/báo cáo coverage về local (dùng `tar` pipe, **không** dùng `scp`) |
+| `uvm/scripts/{push_to_vm2.sh,run_vm2.sh,pull_vm2_logs.sh,verify_uvm_evidence.sh,school_verify_flow.sh}` | Đồng bộ lên `vm2:~/RV32I`, kích hoạt mô phỏng từ xa, kéo log/báo cáo coverage về local (dùng `tar` pipe, **không** dùng `scp`), kiểm chứng bằng chứng thật offline và chạy luồng 1-lệnh khi lên trường |
 
 ## 2. Danh sách Testcase UVM
 
@@ -24,12 +24,14 @@ Bộ testbench **UVM 1.2 / QuestaSim** đầy đủ cho **Dual-Core RV32I SoC** 
    - Phase A: Bơm byte nhiễu `!= 0x7F` + CRC32 sai 1 bit → xác nhận Bootloader từ chối bằng **NAK `0x15`**, không bật `BOOT_LOCK`, không chạy App.
    - Phase B: Payload nhỏ + CRC32 sai nhiều bit → xác nhận **NAK `0x15`**.
    - Phase C: Gửi `app_update.hex` + CRC32 chuẩn IEEE 802.3 → xác nhận **EOT `0x04`**, `BOOT_LOCK = 1`, `GPIO_OUT = 0xCAFE`, UART TX `"OK!"`.
-3. **`soc_random_stress_test`** (đa-seed regression):
+3. **`soc_random_stress_test`** (đa-seed regression `301`, `302`, `303`):
    - Bao phủ toàn bộ bin độ dài `N` (nhỏ/vừa/lớn), lỗi CRC 1-bit/nhiều-bit, **Bootloader Sync Timeout** tự động nhảy vào App lưu sẵn tại `0x0000_0200`, cộng thêm lượt chạy full Dual-Core self-check và quét ngẫu nhiên GPIO input.
+4. **`soc_cov_closure_test`** (`firmware/tests/soc_cov_closure.hex`, `seed=401`):
+   - Đóng độ phủ toàn diện 8 covergroups (`98.29%`, `6/8` đạt `100%`), `11/11` SVA assertions, `4/4` cover directives và `39/39` FSM states kèm kích thích GPIO corner/random và UART RX glitch.
 
 ## 3. Quy trình chạy trên Server `vm2` (khi ở LAN trường `192.168.26.x`)
 
-> **Lưu ý cứng:** Không chạy `vsim`/`vlog` ở máy local (Questa local là Intel Starter, thiếu license `svverification`).
+> **Lưu ý môi trường (cập nhật 2026-12-16):** Máy local hiện đã có **QuestaSim 2021.2_1 Full** (`/opt/questa_sim/questasim`, nạp qua `source ~/.local/bin/setup_eda_env`), đúng phiên bản server `vm2` và chạy đầy đủ UVM 1.1d, `randomize()`, `covergroup`, SVA, UCDB coverage. Có thể chạy trực tiếp ở local hoặc đồng bộ chạy regression trên `vm2` bằng các script dưới đây.
 
 ```bash
 cd ~/Projects/1_Study/ChuyenDe_VM1/Final_Project_SoC_datdat
@@ -38,15 +40,21 @@ cd ~/Projects/1_Study/ChuyenDe_VM1/Final_Project_SoC_datdat
 ./uvm/scripts/push_to_vm2.sh
 
 # Bước 2a: Chạy lẻ từng test kèm coverage
-./uvm/scripts/run_vm2.sh full   coverage 101
-./uvm/scripts/run_vm2.sh boot   coverage 202
-./uvm/scripts/run_vm2.sh stress coverage 301
+./uvm/scripts/run_vm2.sh full        coverage 101
+./uvm/scripts/run_vm2.sh boot        coverage 202
+./uvm/scripts/run_vm2.sh stress      coverage 301
+./uvm/scripts/run_vm2.sh cov_closure coverage 401
 
-# Bước 2b: Hoặc chạy trọn bộ Regression 5 lượt + tự động gộp UCDB & xuất báo cáo Coverage
+# Bước 2b: Hoặc chạy trọn bộ Regression 6 lượt + tự động gộp UCDB & xuất báo cáo Coverage
 ./uvm/scripts/run_vm2.sh regress
 
 # Bước 3: Kéo toàn bộ logs và báo cáo coverage (*.rpt) từ vm2 về máy local
 ./uvm/scripts/pull_vm2_logs.sh
+
+# Bước 4: Kiểm tra & in bảng chứng minh chức năng trực tiếp từ log thật ở local
+./uvm/scripts/verify_uvm_evidence.sh
+# Hoặc chạy trọn gói 1 lệnh khi lên trường (--evidence | --live | --test <name> | --start-spec | --copy-prompt):
+./uvm/scripts/school_verify_flow.sh --evidence
 ```
 
 ## 4. Chạy trực tiếp trên shell `vm2` (tùy chọn)
