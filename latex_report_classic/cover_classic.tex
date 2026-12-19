@@ -1,0 +1,62 @@
+% ==============================================================================
+% TRANG BÌA CHUẨN UIT TRUYỀN THỐNG (KHUNG KÉP XANH NAVY #1F4E79)
+% ==============================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+
+% Vẽ khung viền kép xanh navy chuẩn mẫu UIT bằng TikZ overlay (0 Overfull hbox)
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[color=uitnavy, line width=2.6pt]
+    ($(current page.north west)+(1.20cm,-1.20cm)$)
+    rectangle
+    ($(current page.south east)+(-1.20cm,1.20cm)$);
+  \draw[color=uitnavy, line width=1.0pt]
+    ($(current page.north west)+(1.40cm,-1.40cm)$)
+    rectangle
+    ($(current page.south east)+(-1.40cm,1.40cm)$);
+\end{tikzpicture}
+
+\begin{center}
+  \vspace*{0.4cm}
+  {\bfseries\fontsize{13}{16}\selectfont \TenTruongDayDu\par}
+  \vspace{0.35cm}
+  {\bfseries\fontsize{13}{16}\selectfont \TenKhoa\par}
+
+  \vspace{1.2cm}
+  \includegraphics[width=0.30\textwidth]{uit_logo_cover.png}
+
+  \vspace{1.3cm}
+  {\bfseries\fontsize{16}{20}\selectfont \LoaiBaoCao\par}
+  \vspace{0.45cm}
+  \begin{minipage}{0.92\textwidth}
+    \centering
+    {\bfseries\fontsize{14.5}{21}\selectfont ĐỀ TÀI: \TenDeTaiVN\par}
+  \end{minipage}
+\end{center}
+
+\vfill
+
+\noindent\begin{minipage}{\textwidth}
+  \hspace*{0.4cm}%
+  \begin{minipage}{0.92\textwidth}
+    \fontsize{12}{17}\selectfont
+    \textbf{Môn học:} \MonHoc\par
+    \vspace{0.32cm}
+    \textbf{Giảng viên hướng dẫn:} \GiangVien\par
+    \vspace{0.32cm}
+    \textbf{Thực hiện bởi nhóm \TenNhom, bao gồm:}\par
+    \vspace{0.22cm}
+    \hspace*{0.7cm}%
+    \begin{tabular}{@{}r@{\ \ }l@{\qquad}l@{}}
+      1. & Phạm Hoàng Hùng & MSSV: 23520574 \\
+      2. & Bùi Tấn Đạt     & MSSV: 23520244 \\
+      3. & Đinh Khánh Đăng & MSSV: 23520224 \\
+      4. & Phạm Chí Đạt    & MSSV: 23520265 \\
+    \end{tabular}\par
+    \vspace{0.35cm}
+    \textbf{Thời gian thực hiện:} \ThoiGian\par
+  \end{minipage}
+\end{minipage}
+
+\vspace*{1.6cm}
+\end{titlepage}

@@ -1,0 +1,231 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+% ==============================================================================
+% CẤU HÌNH THÔNG TIN ĐỒ ÁN (PHONG CÁCH TRUYỀN THỐNG UIT -- TIMES / CLASSIC)
+% ==============================================================================
+\newcommand{\TenTruongDayDu}{TRƯỜNG ĐẠI HỌC CÔNG NGHỆ THÔNG TIN, ĐHQG-HCM}
+\newcommand{\TenKhoa}{KHOA KỸ THUẬT MÁY TÍNH}
+\newcommand{\LoaiBaoCao}{BÁO CÁO ĐỒ ÁN MÔN HỌC}
+\newcommand{\TenDeTaiVN}{THIẾT KẾ, KIỂM CHỨNG VÀ TỐI ƯU HÓA PPA VẬT LÝ HỆ THỐNG SoC DUAL-CORE RISC-V RV32I TRÊN TIẾN TRÌNH GPDK 45nm}
+\newcommand{\MonHoc}{CE434.R11 -- Chuyên đề thiết kế vi mạch 1}
+\newcommand{\GiangVien}{ThS. Tạ Trí Đức}
+\newcommand{\TenNhom}{PDK}
+\newcommand{\ThoiGian}{Tháng 11/2026 -- Tháng 12/2026}
+
+% ==============================================================================
+% ĐỊNH DẠNG TRANG, LỀ & GIÃN DÒNG (CHUẨN WORD / UIT TRUYỀN THỐNG)
+% ==============================================================================
+\usepackage[
+  a4paper,
+  top=24mm,
+  bottom=24mm,
+  left=30mm,
+  right=20mm,
+  headheight=15pt,
+  footskip=12mm
+]{geometry}
+
+\usepackage{setspace}
+\setstretch{1.28}
+\usepackage{indentfirst}
+\setlength{\parindent}{1.0cm}
+\setlength{\parskip}{3pt}
+\emergencystretch=2.2em
+
+% ==============================================================================
+% PHÔNG CHỮ TIMES NEW ROMAN (LIBERATION SERIF -- TƯƠNG ĐƯƠNG METRIC 100%)
+% ==============================================================================
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\setmainfont{Liberation Serif}
+\setsansfont{Liberation Serif}
+\setmonofont{Liberation Serif}
+\setmathfont{texgyretermes-math.otf}
+
+% ==============================================================================
+% BẢNG BIỂU, ĐỒ HỌA TIKZ / PGFPLOTS (KHÔNG TCOLORBOX / KHÔNG BANNER MÀU)
+% ==============================================================================
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc, fit, backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{
+  compat=1.18,
+  /pgf/number format/use comma,
+  /pgf/number format/1000 sep={.}
+}
+
+% Bảng màu truyền thống học thuật (nhã nhặn, chuẩn UIT Word)
+\definecolor{uitnavy}{HTML}{1F4E79}
+\definecolor{uitlight}{gray}{0.94}
+\definecolor{passgreen}{RGB}{22,108,58}
+\definecolor{warnamber}{RGB}{150,80,8}
+\definecolor{failred}{RGB}{165,32,32}
+\definecolor{codebg}{gray}{0.98}
+\definecolor{codeframe}{gray}{0.55}
+
+\graphicspath{{../latex_report/assets/}}
+
+% ==============================================================================
+% ĐỊNH DẠNG MÃ NGUỒN / LOG (KHUNG ĐƠN MẢNH NỀN TRẮNG XÁM NHẸ)
+% ==============================================================================
+\usepackage{listings}
+\lstdefinestyle{classiclog}{
+  backgroundcolor=\color{codebg},
+  commentstyle=\color{black!65},
+  keywordstyle=\bfseries\color{black},
+  stringstyle=\color{black!85},
+  basicstyle=\rmfamily\small,
+  breaklines=true,
+  keepspaces=true,
+  columns=fullflexible,
+  frame=single,
+  rulecolor=\color{codeframe},
+  numbers=none,
+  tabsize=2,
+  captionpos=b
+}
+\lstset{style=classiclog}
+
+% ==============================================================================
+% TIÊU ĐỀ CHƯƠNG / MỤC KIỂU UIT TRUYỀN THỐNG (CHỮ ĐEN CĂN GIỮA, KHÔNG KHUNG)
+% ==============================================================================
+\renewcommand{\contentsname}{MỤC LỤC}
+\renewcommand{\listfigurename}{DANH SÁCH HÌNH}
+\renewcommand{\listtablename}{DANH SÁCH BẢNG}
+\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[block]
+  {\normalfont\fontsize{14}{17}\bfseries\centering\color{black}}
+  {\MakeUppercase{\chaptername}\ \thechapter.\ }
+  {0pt}
+  {\MakeUppercase}
+\titleformat{name=\chapter,numberless}[block]
+  {\normalfont\fontsize{14}{17}\bfseries\centering\color{black}}
+  {}
+  {0pt}
+  {\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{-6pt}{16pt}
+
+\titleformat{\section}
+  {\normalfont\fontsize{12.5}{15.5}\bfseries\color{black}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}
+  {\normalfont\fontsize{12}{15}\bfseries\color{black}}{\thesubsection.}{0.55em}{}
+\titleformat{\subsubsection}
+  {\normalfont\fontsize{12}{14.5}\bfseries\itshape\color{black}}{\thesubsubsection.}{0.5em}{}
+
+% ==============================================================================
+% MỤC LỤC, DANH SÁCH HÌNH, DANH SÁCH BẢNG (CHUẨN DẤU CHẤM & NHÃN HÌNH/BẢNG)
+% ==============================================================================
+\usepackage{tocloft}
+\renewcommand{\cfttoctitlefont}{\hfill\fontsize{14}{17}\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill}
+\renewcommand{\cftloftitlefont}{\hfill\fontsize{14}{17}\bfseries}
+\renewcommand{\cftafterloftitle}{\hfill}
+\renewcommand{\cftlottitlefont}{\hfill\fontsize{14}{17}\bfseries}
+\renewcommand{\cftafterlottitle}{\hfill}
+
+\renewcommand{\cftchapfont}{\bfseries}
+\renewcommand{\cftchappagefont}{\bfseries}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftchappresnum}{Chương }
+\renewcommand{\cftchapaftersnum}{:}
+\setlength{\cftchapnumwidth}{5.6em}
+\setlength{\cftsecnumwidth}{2.8em}
+\setlength{\cftsubsecnumwidth}{3.6em}
+
+\renewcommand{\cftfigpresnum}{Hình }
+\renewcommand{\cftfigaftersnum}{:}
+\setlength{\cftfignumwidth}{4.9em}
+\renewcommand{\cfttabpresnum}{Bảng }
+\renewcommand{\cfttabaftersnum}{:}
+\setlength{\cfttabnumwidth}{4.9em}
+
+% ==============================================================================
+% HEADER & FOOTER (CHUẨN BÁO CÁO MẪU UIT: TRÁI TÊN ĐỒ ÁN, PHẢI NHÓM PDK)
+% ==============================================================================
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\fontsize{10}{12}\selectfont Báo cáo Đồ án Thiết kế vi mạch 1}
+\fancyhead[R]{\fontsize{10}{12}\selectfont Nhóm \TenNhom}
+\fancyfoot[C]{\fontsize{10.5}{12}\selectfont\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\fontsize{10.5}{12}\selectfont\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+% ==============================================================================
+% SIÊU LIÊN KẾT & CHÚ THÍCH HÌNH / BẢNG NGHIÊNG CHUẨN WORD UIT
+% ==============================================================================
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=black,
+  pdftitle={Bao cao Do an Mon hoc CE434.R11 - Dual-Core RV32I SoC GPDK45 (Classic UIT)},
+  pdfauthor={Nhom PDK - UIT}
+}
+
+\captionsetup{font=small, labelfont={bf,it}, textfont=it, labelsep=colon}
+\captionsetup[table]{skip=6pt}
+\captionsetup[figure]{skip=6pt}
+\captionsetup[lstlisting]{font=small, labelfont={bf,it}, textfont=it, justification=raggedright, singlelinecheck=false}
+
+% ==============================================================================
+% NỘI DUNG TÀI LIỆU
+% ==============================================================================
+\begin{document}
+
+% Trang bìa chuẩn UIT truyền thống (khung kép xanh navy #1F4E79)
+\input{cover_classic}
+
+% Phần mở đầu (đánh số trang La Mã thường i, ii, iii, iv...)
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\input{../latex_report/frontmatter/abstract}
+\clearpage
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+\input{../latex_report/frontmatter/acronyms}
+\clearpage
+
+% Nội dung chính (đánh số trang Ả Rập 1, 2, 3...)
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{../latex_report/chapters/ch1_overview}
+\input{../latex_report/chapters/ch2_architecture}
+\input{../latex_report/chapters/ch3_verification}
+\input{../latex_report/chapters/ch4_synthesis_pnr}
+\input{../latex_report/chapters/ch5_ppa_signoff}
+\input{../latex_report/chapters/ch6_conclusion}
+
+\end{document}
