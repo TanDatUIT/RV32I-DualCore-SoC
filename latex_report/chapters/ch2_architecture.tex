@@ -2,34 +2,35 @@
 % CHƯƠNG 2: KIẾN TRÚC HỆ THỐNG SoC DUAL-CORE RISC-V RV32I VÀ THIẾT KẾ RTL
 % ==============================================================================
 \chapter{KIẾN TRÚC HỆ THỐNG SoC DUAL-CORE RISC-V RV32I VÀ THIẾT KẾ RTL}
+\label{ch:architecture}
 
 \section{Nguồn gốc Mã nguồn mở, Chỉnh sửa RTL và Kết nối Hệ thống (\texttt{soc\_top})}
 
-Đúng theo định hướng đồ án chuyên đề Thiết kế Vật lý (tập trung trọng tâm vào tích hợp SoC, kiểm chứng và tối ưu PPA backend thay vì tự viết lại toàn bộ các IP phổ thông từ đầu), quy trình thiết kế RTL của nhóm được thực hiện theo 3 bước rõ ràng: \textbf{(1) Kế thừa kiến trúc tham chiếu từ mã nguồn mở (Open-Source / GitHub)} $\to$ \textbf{(2) Chỉnh sửa, chuẩn hóa mã nguồn cho dòng chảy ASIC} $\to$ \textbf{(3) Xây dựng lớp bọc Wrapper và kết nối toàn hệ thống qua bus đồng nhất}.
+Đúng theo định hướng đồ án chuyên đề Thiết kế Vật lý (tập trung trọng tâm vào tích hợp SoC, kiểm chứng và tối ưu PPA backend thay vì tự viết lại toàn bộ các IP phổ thông từ đầu), quy trình thiết kế RTL của nhóm được thực hiện theo 3 bước rõ ràng: (1) Kế thừa kiến trúc tham chiếu từ mã nguồn mở (Open-Source / GitHub) $\to$ (2) Chỉnh sửa, chuẩn hóa mã nguồn cho dòng chảy ASIC $\to$ (3) Xây dựng lớp bọc Wrapper và kết nối toàn hệ thống qua bus đồng nhất.
 
 \subsection{Kế thừa từ Mã nguồn mở (Open-Source / GitHub) và Các Chỉnh sửa Cốt lõi}
 \begin{itemize}[leftmargin=1.15cm, itemsep=3pt]
-  \item \textbf{Kế thừa các khối IP nền tảng từ GitHub/Open-Source:} Nhóm tham khảo cấu trúc mã nguồn mở chuẩn hóa của lõi \textbf{RISC-V RV32I 5 tầng pipeline} (IF/ID/EX/MEM/WB), các ngoại vi chuẩn (\textbf{UART 8N1}, \textbf{Timer 32-bit}, \textbf{GPIO 16-bit}, \textbf{SPI Master 4-mode}), phần tử tính toán tích--cộng \textbf{PE (Processing Element)} của mảng Systolic $4\times 4$ và đa thức chuẩn \textbf{CRC-32 IEEE 802.3} (\texttt{0xEDB88320}), kết hợp Hard Macro \texttt{sram\_2k\_macro} do bộ môn cung cấp trong thư viện GPDK 45nm.
-  \item \textbf{Chuẩn hóa RTL phục vụ tổng hợp và mô phỏng hậu PnR:} Cả $16$ tệp mã nguồn được chuẩn hóa về chuẩn \textbf{Verilog-2001}, khai báo tường minh kiểu kết nối bằng chỉ thị \texttt{`default\_nettype none / wire} và thống nhất tiền tố định danh tín hiệu theo chiều, vai trò (\texttt{i\_}, \texttt{o\_}, \texttt{reg\_}, \texttt{w\_}, \texttt{LP\_}, \texttt{PR\_}). Toàn bộ thanh ghi sử dụng reset bất đồng bộ tích cực mức thấp (\texttt{i\_resetn}) để tránh lan truyền giá trị bất định \texttt{'x'} khi chạy mô phỏng mức cổng sau PnR, đồng thời đạt $0$ lỗi và $0$ cảnh báo khi kiểm tra tĩnh bằng Verilator 5.029.
+  \item \textbf{Kế thừa các khối IP nền tảng từ GitHub/Open-Source:} Nhóm tham khảo cấu trúc mã nguồn mở chuẩn hóa của lõi RISC-V RV32I 5 tầng pipeline (IF/ID/EX/MEM/WB), các ngoại vi chuẩn (UART 8N1, Timer 32-bit, GPIO 16-bit, SPI Master 4-mode), phần tử tính toán tích--cộng PE (Processing Element) của mảng Systolic $4\times 4$ và đa thức chuẩn CRC-32 IEEE 802.3 (\texttt{0xEDB88320}), kết hợp Hard Macro \texttt{sram\_2k\_macro} do bộ môn cung cấp trong thư viện GPDK 45nm.
+  \item \textbf{Chuẩn hóa RTL phục vụ tổng hợp và mô phỏng hậu PnR:} Cả $16$ tệp mã nguồn được chuẩn hóa về chuẩn Verilog-2001, khai báo tường minh kiểu kết nối bằng chỉ thị \texttt{`default\_nettype none / wire} và thống nhất tiền tố định danh tín hiệu theo chiều, vai trò (\texttt{i\_}, \texttt{o\_}, \texttt{reg\_}, \texttt{w\_}, \texttt{LP\_}, \texttt{PR\_}). Toàn bộ thanh ghi sử dụng reset bất đồng bộ tích cực mức thấp (\texttt{i\_resetn}) để tránh lan truyền giá trị bất định \texttt{'x'} khi chạy mô phỏng mức cổng sau PnR, đồng thời đạt $0$ lỗi và $0$ cảnh báo khi kiểm tra tĩnh bằng Verilator 5.029.
   \item \textbf{Tối ưu và sửa lỗi phần cứng trên các khối kế thừa:}
     \begin{enumerate}[leftmargin=0.9cm, itemsep=2pt]
-      \item \textit{Lõi CPU (\texttt{rv32i\_core.v}, \texttt{rv32i\_alu.v}, \texttt{rv32i\_regfile.v}):} Tách tín hiệu stall nửa trước và nửa sau pipeline để tránh deadlock khi gặp load-use hazard trên bus có độ trễ, đồng thời bổ sung mạch bảo toàn thanh ghi \texttt{ra} khi lệnh \texttt{JAL/JALR} theo ngay sau \texttt{LW/SW}. Trong ALU, nhóm hợp nhất bộ cộng chung (\textit{Shared Adder}) và bộ dịch hợp nhất (\textit{Unified Barrel Shifter}), giúp giảm \textbf{$27{,}7\%$} diện tích tổ hợp. Ngoài ra, RegFile có WB-to-ID bypass, còn lõi CPU bổ sung ngõ vào \texttt{i\_boot\_pc} (cho phép CPU1 khởi động tại địa chỉ lập trình được), reset mềm \texttt{i\_soft\_rst} và xung đếm lệnh hoàn tất \texttt{o\_instr\_retired}.
-      \item \textit{Ngoại vi UART (\texttt{soc\_uart.v}):} Trong quá trình kiểm chứng thực tế phát hiện lỗi mất $1$ bit-time Stop bit khi gửi liên tiếp chuỗi ký tự (\texttt{"OK!"}) do trạng thái \texttt{LP\_TX\_DATA} chuyển sớm sang \texttt{LP\_TX\_STOP} ở \texttt{reg\_tx\_bit == 4'd8}; nhóm đã chỉnh sửa thành \texttt{4'd9} để đảm bảo đúng $10$ bit-time khung 8N1.
-      \item \textit{Ngoại vi GPIO (\texttt{soc\_gpio.v}):} Bổ sung tầng đồng bộ 2 flip-flop (\textit{2-FF Synchronizer}) trên ngõ vào \texttt{i\_gpio\_in} nhằm chống trạng thái giả ổn định (\textit{metastability}) khi nhận tín hiệu bất đồng bộ từ bên ngoài chip.
+      \item Lõi CPU (\texttt{rv32i\_core.v}, \texttt{rv32i\_alu.v}, \texttt{rv32i\_regfile.v}): Tách tín hiệu stall nửa trước và nửa sau pipeline để tránh deadlock khi gặp load-use hazard trên bus có độ trễ, đồng thời bổ sung mạch bảo toàn thanh ghi \texttt{ra} khi lệnh \texttt{JAL/JALR} theo ngay sau \texttt{LW/SW}. Trong ALU, nhóm hợp nhất bộ cộng chung (Shared Adder) và bộ dịch hợp nhất (Unified Barrel Shifter), giúp giảm $27{,}7\%$ diện tích tổ hợp. Ngoài ra, RegFile có WB-to-ID bypass, còn lõi CPU bổ sung ngõ vào \texttt{i\_boot\_pc} (cho phép CPU1 khởi động tại địa chỉ lập trình được), reset mềm \texttt{i\_soft\_rst} và xung đếm lệnh hoàn tất \texttt{o\_instr\_retired}.
+      \item Ngoại vi UART (\texttt{soc\_uart.v}): Trong quá trình kiểm chứng thực tế phát hiện lỗi mất $1$ bit-time Stop bit khi gửi liên tiếp chuỗi ký tự (\texttt{"OK!"}) do trạng thái \texttt{LP\_TX\_DATA} chuyển sớm sang \texttt{LP\_TX\_STOP} ở \texttt{reg\_tx\_bit == 4'd8}; nhóm đã chỉnh sửa thành \texttt{4'd9} để đảm bảo đúng $10$ bit-time khung 8N1.
+      \item Ngoại vi GPIO (\texttt{soc\_gpio.v}): Bổ sung tầng đồng bộ 2 flip-flop (2-FF Synchronizer) trên ngõ vào \texttt{i\_gpio\_in} nhằm chống trạng thái giả ổn định (metastability) khi nhận tín hiệu bất đồng bộ từ bên ngoài chip.
     \end{enumerate}
-  \item \textbf{Thiết kế lớp bọc Wrapper và các phân hệ mở rộng:} Xây dựng mới \texttt{sram\_ctrl.v} (bọc Hard Macro 1RW \texttt{sram\_2k\_macro} không có chân byte-enable thành slave hỗ trợ đọc/ghi word 2 chu kỳ và ghi byte/halfword theo cơ chế \textit{Read-Modify-Write} 4 chu kỳ), \texttt{accel\_wrapper.v} (bọc mảng Systolic $4\times 4$ kèm mạch \textit{Diagonal Skewing}, thanh ghi đóng gói \texttt{A\_PACK/B\_PACK} 4 byte cho DMA và tầng hậu xử lý ReLU / Shift / INT8 Clamp), mạng liên kết \texttt{soc\_bus.v}, bộ truyền \texttt{soc\_dma.v} và khối điều khiển bảo mật--đa lõi \texttt{soc\_sysctrl.v}.
+  \item \textbf{Thiết kế lớp bọc Wrapper và các phân hệ mở rộng:} Xây dựng mới \texttt{sram\_ctrl.v} (bọc Hard Macro 1RW \texttt{sram\_2k\_macro} không có chân byte-enable thành slave hỗ trợ đọc/ghi word 2 chu kỳ và ghi byte/halfword theo cơ chế Read-Modify-Write 4 chu kỳ), \texttt{accel\_wrapper.v} (bọc mảng Systolic $4\times 4$ kèm mạch Diagonal Skewing, thanh ghi đóng gói \texttt{A\_PACK/B\_PACK} 4 byte cho DMA và tầng hậu xử lý ReLU / Shift / INT8 Clamp), mạng liên kết \texttt{soc\_bus.v}, bộ truyền \texttt{soc\_dma.v} và khối điều khiển bảo mật--đa lõi \texttt{soc\_sysctrl.v}.
 \end{itemize}
 
 Các điểm chỉnh sửa mã nguồn và kết quả kiểm tra tĩnh được tổng hợp tại Hình~\ref{fig:rtl_evidence}.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.96\linewidth]{rtl_evidence_kitty.png}
-\caption{Danh mục 16 tệp RTL tổng hợp, kết quả kiểm tra tĩnh Verilator 5.029 và các đoạn mã nguồn đã chỉnh sửa.}
+\caption{Danh mục 16 tệp RTL, kết quả kiểm tra tĩnh Verilator và các điểm chỉnh sửa mã nguồn}
 \label{fig:rtl_evidence}
 \end{figure}
 
-Dựa vào hình trên, luồng kiểm tra tĩnh chạy Verilator 5.029 (\texttt{--lint-only -Wall --sv --no-timing}) trên $16$ tệp RTL tổng hợp trong \texttt{rtl/filelist\_soc.f} cộng thêm $1$ mô hình hành vi \texttt{sim/sram\_2k\_macro.v}, tạo thành $17$ module đầu vào lint (khi mô phỏng Xcelium kèm testbench \texttt{tb\_soc\_full.v} thì tổng số là $18$ unique modules / $38$ instances). Phần trích mã ở nửa dưới cửa sổ terminal đối chứng đúng vị trí các điểm chỉnh sửa đã nêu tại \texttt{rv32i\_alu.v:32,52}, \texttt{soc\_uart.v:129}, \texttt{soc\_gpio.v:34--35} và \texttt{soc\_bus.v:176,181,206}.
+Từ Hình~\ref{fig:rtl_evidence}, luồng kiểm tra tĩnh chạy Verilator 5.029 (\texttt{--lint-only -Wall --sv --no-timing}) trên $16$ tệp RTL tổng hợp trong \texttt{rtl/filelist\_soc.f} cộng thêm $1$ mô hình hành vi \texttt{sim/sram\_2k\_\allowbreak macro.v}, tạo thành $17$ module đầu vào lint (khi mô phỏng Xcelium kèm testbench \texttt{tb\_soc\_full.v} thì tổng số là $18$ unique modules / $38$ instances). Phần trích mã ở nửa dưới cửa sổ terminal đối chứng đúng vị trí các điểm chỉnh sửa đã nêu tại \texttt{rv32i\_alu.v:32,52}, \texttt{soc\_uart.v:129}, \texttt{soc\_gpio.v:34--35} và \texttt{soc\_bus.v:176,181,206}.
 
 \subsection{Cơ chế Kết nối Hệ thống trong \texttt{soc\_top.v} và \texttt{soc\_bus.v}}
 Toàn bộ $16$ tệp RTL ($15$ module con và \texttt{soc\_top.v}) được tích hợp đồng bộ trên miền xung nhịp đơn \texttt{i\_clk} (mục tiêu $100\text{ MHz}$) và kết nối với nhau qua giao thức bắt tay \texttt{req/ready} chuẩn hóa bởi \texttt{soc\_bus.v}:
@@ -37,13 +38,13 @@ Toàn bộ $16$ tệp RTL ($15$ module con và \texttt{soc\_top.v}) được tí
   \item \textbf{Tầng Master (3 chủ bus độc lập):} \texttt{u\_cpu0} (Hart 0, khởi động cố định tại \texttt{0x0000\_0000}), \texttt{u\_cpu1} (Hart 1, khởi động theo \texttt{CORE1\_BOOT\_PC} khi được \texttt{CPU0} mở khóa) và \texttt{u\_dma} (Master ID = 2) cùng nối vào \texttt{u\_bus}.
   \item \textbf{Phân tách Harvard 2 kênh song song trong \texttt{soc\_bus.v}:}
     \begin{itemize}[leftmargin=0.8cm, itemsep=1.5pt]
-      \item \textit{Kênh I-SRAM nhanh:} Trọng tài Round-Robin phục vụ lệnh nạp (\textit{Instruction Fetch}) cho \texttt{CPU0} và \texttt{CPU1} trên \texttt{u\_isram\_ctrl}; tự động nhường quyền sạch cho D-Bus khi bootloader ghi ảnh ứng dụng vào I-SRAM (chặn cứng nếu \texttt{BOOT\_LOCK=1} và địa chỉ rơi vào \texttt{0x0000\_0000--0x01FF}).
-      \item \textit{Kênh Data/MMIO 3-Master:} Trọng tài Round-Robin công bằng không bỏ đói (\textit{zero-starvation}) giữa D-Bus của \texttt{CPU0} (ID~0), \texttt{CPU1} (ID~1) và \texttt{DMA} (ID~2), giải mã địa chỉ theo \texttt{addr[31:12]} (cho I-SRAM và D-SRAM) cùng \texttt{addr[31:8]} (cho Mini-NPU, DMA và 6 vùng ngoại vi MMIO) để phân tuyến trực tiếp tới đúng slave.
+      \item Kênh I-SRAM nhanh: Trọng tài Round-Robin phục vụ lệnh nạp (Instruction Fetch) cho \texttt{CPU0} và \texttt{CPU1} trên \texttt{u\_isram\_ctrl}; tự động nhường quyền sạch cho D-Bus khi bootloader ghi ảnh ứng dụng vào I-SRAM (chặn cứng nếu \texttt{BOOT\_LOCK=1} và địa chỉ rơi vào \texttt{0x0000\_0000--0x01FF}).
+      \item Kênh Data/MMIO 3-Master: Trọng tài Round-Robin công bằng không bỏ đói (zero-starvation) giữa D-Bus của \texttt{CPU0} (ID~0), \texttt{CPU1} (ID~1) và \texttt{DMA} (ID~2), giải mã địa chỉ theo \texttt{addr[31:12]} (cho I-SRAM và D-SRAM) cùng \texttt{addr[31:8]} (cho Mini-NPU, DMA và 6 vùng ngoại vi MMIO) để phân tuyến trực tiếp tới đúng slave.
     \end{itemize}
-  \item \textbf{Bảo vệ Reset mềm và Chống \textit{Orphan Ready}:} Khi Watchdog kích xung \texttt{w\_wdt\_rst} hoặc khi \texttt{CPU0} reset riêng \texttt{CPU1} qua \texttt{w\_core1\_rst}, hai thanh ghi lọc \texttt{reg\_isram\_drop} và \texttt{reg\_d\_drop} trong \texttt{soc\_bus.v} sẽ chủ động hủy tín hiệu \texttt{ready} còn tồn đọng của giao dịch đang dở dang trên SRAM, ngăn hẳn tình huống lõi vừa khởi động lại nhận nhầm dữ liệu cũ.
+  \item \textbf{Bảo vệ Reset mềm và Chống Orphan Ready:} Khi Watchdog kích xung \texttt{w\_wdt\_rst} hoặc khi \texttt{CPU0} reset riêng \texttt{CPU1} qua \texttt{w\_core1\_rst}, hai thanh ghi lọc \texttt{reg\_isram\_drop} và \texttt{reg\_d\_drop} trong \texttt{soc\_bus.v} sẽ chủ động hủy tín hiệu \texttt{ready} còn tồn đọng của giao dịch đang dở dang trên SRAM, ngăn hẳn tình huống lõi vừa khởi động lại nhận nhầm dữ liệu cũ.
 \end{itemize}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[
@@ -86,35 +87,35 @@ Toàn bộ $16$ tệp RTL ($15$ module con và \texttt{soc\_top.v}) được tí
   }
 \end{tikzpicture}%
 }
-\caption{Sơ đồ khối kiến trúc và kết nối hệ thống Dual-Core RISC-V RV32I SoC (\texttt{soc\_top}).}
+\caption{Sơ đồ khối kiến trúc hệ thống Dual-Core RISC-V RV32I SoC (\texttt{soc\_top})}
 \label{fig:soc_arch}
 \end{figure}
 
-Dựa vào sơ đồ trên, cấu trúc phân tầng 3 lớp của \texttt{soc\_top} được tổ chức rõ rệt. Lớp trên gồm $3$ bộ chủ bus độc lập (\texttt{CPU0}, \texttt{CPU1} và \texttt{Simple DMA}) nối vào trục liên kết trung tâm \texttt{soc\_bus}. Lớp giữa đặt ba khối băng thông cao gồm hai Hard Macro SRAM tách kênh Harvard (\texttt{I-SRAM} và \texttt{D-SRAM}) cùng khối tăng tốc \texttt{Mini-NPU}. Lớp dưới gom $6$ ngoại vi ánh xạ bộ nhớ (MMIO) thuộc dải địa chỉ \texttt{0x2000\_0000}--\texttt{0x2000\_05FF}. Cách tách hai kênh I-Bus và D-Bus độc lập ngay trong \texttt{soc\_bus} cho phép chu kỳ nạp lệnh trên \texttt{I-SRAM} chạy đồng thời với luồng truyền ma trận của \texttt{DMA} từ \texttt{D-SRAM} sang \texttt{Mini-NPU}, đồng thời đặt điểm kiểm soát bảo mật \texttt{Boot-Lock} và lọc \textit{orphan-ready} tập trung tại một nút duy nhất.
+Theo sơ đồ tại Hình~\ref{fig:soc_arch}, cấu trúc phân tầng 3 lớp của \texttt{soc\_top} được tổ chức rõ rệt. Lớp trên gồm $3$ bộ chủ bus độc lập (\texttt{CPU0}, \texttt{CPU1} và \texttt{Simple DMA}) nối vào trục liên kết trung tâm \texttt{soc\_bus}. Lớp giữa đặt ba khối băng thông cao gồm hai Hard Macro SRAM tách kênh Harvard (\texttt{I-SRAM} và \texttt{D-SRAM}) cùng khối tăng tốc \texttt{Mini-NPU}. Lớp dưới gom $6$ ngoại vi ánh xạ bộ nhớ (MMIO) thuộc dải địa chỉ \texttt{0x2000\_0000}--\texttt{0x2000\_05FF}. Cách tách hai kênh I-Bus và D-Bus độc lập ngay trong \texttt{soc\_bus} cho phép chu kỳ nạp lệnh trên \texttt{I-SRAM} chạy đồng thời với luồng truyền ma trận của \texttt{DMA} từ \texttt{D-SRAM} sang \texttt{Mini-NPU}, đồng thời đặt điểm kiểm soát bảo mật \texttt{Boot-Lock} và lọc orphan-ready tập trung tại một nút duy nhất.
 
 \section{Lý giải Quyết định Kiến trúc: Dual-SRAM, Dual-Core CPU và DMA}
 
-Thay vì dừng ở mô hình tối giản 1 lõi, 1 SRAM và không có DMA, nhóm lựa chọn bộ ba kiến trúc \textbf{Dual-SRAM + Dual-Core + Simple DMA} dựa trên hiệu năng tính toán, tính thực tiễn của SoC và yêu cầu thiết kế vật lý (Physical Design):
+Thay vì dừng ở mô hình tối giản 1 lõi, 1 SRAM và không có DMA, nhóm lựa chọn bộ ba kiến trúc Dual-SRAM + Dual-Core + Simple DMA dựa trên hiệu năng tính toán, tính thực tiễn của SoC và yêu cầu thiết kế vật lý (Physical Design):
 
 \begin{enumerate}[leftmargin=1.1cm, itemsep=3.5pt]
   \item \textbf{Vì sao chọn Dual-SRAM ($2\times$ \texttt{sram\_2k\_macro} = $8\text{ KB}$) thay vì Single-SRAM ($4\text{ KB}$)?}
     \begin{itemize}[leftmargin=0.8cm, itemsep=1.5pt]
-      \item \textit{Giải quyết nút cổ chai Von Neumann trên macro 1RW:} Mỗi khối \texttt{sram\_2k\_macro} chỉ có \textbf{1 cổng đọc/ghi đồng bộ (1RW)}. Nếu toàn bộ hệ thống chỉ dùng 1 SRAM duy nhất, mỗi khi tầng MEM của CPU thực hiện lệnh \texttt{LW/SW} hoặc DMA đọc dữ liệu, tầng IF (nạp lệnh) buộc phải dừng chờ do xung đột cấu trúc (\textit{structural hazard}), làm CPI xấu đi rõ rệt, nhất là khi 2 lõi CPU cùng chạy. Việc tách đôi thành \textbf{I-SRAM} ($4\text{ KB}$ cho mã lệnh) và \textbf{D-SRAM} ($4\text{ KB}$ cho dữ liệu, stack, bộ đệm ma trận) theo kiến trúc \textbf{Harvard} cho phép \textbf{nạp lệnh trên I-SRAM diễn ra song song trong cùng chu kỳ với đọc/ghi dữ liệu và truyền DMA trên D-SRAM}.
-      \item \textit{Mở rộng dung lượng và phân vùng bảo mật cứng:} Tăng gấp đôi bộ nhớ on-chip lên $8\text{ KB}$, tách rạch ròi phân vùng mã thực thi (chứa Secure Bootloader ở \texttt{0x0000--0x01FF} được bảo vệ bởi phần cứng \texttt{BOOT\_LOCK}) khỏi phân vùng dữ liệu động.
-      \item \textit{Tạo bài toán Multi-Macro Floorplan sát thực tế công nghiệp:} Trong thiết kế vật lý, bố trí $2$ Hard Macro kích thước $80 \times 100\ \mu\text{m}$ đặt ra đúng thách thức quy hoạch mặt bằng đa macro (đặt đối xứng hai góc trên, giữ hành lang trung tâm cho \texttt{soc\_bus}, dựng Block Rings riêng cho từng macro và Halo $8\ \mu\text{m}$ chống tắc nghẽn chân pin).
+      \item Giải quyết nút cổ chai Von Neumann trên macro 1RW: Mỗi khối \texttt{sram\_2k\_macro} chỉ có 1 cổng đọc/ghi đồng bộ (1RW). Nếu toàn bộ hệ thống chỉ dùng 1 SRAM duy nhất, mỗi khi tầng MEM của CPU thực hiện lệnh \texttt{LW/SW} hoặc DMA đọc dữ liệu, tầng IF (nạp lệnh) buộc phải dừng chờ do xung đột cấu trúc (structural hazard), làm CPI xấu đi rõ rệt, nhất là khi 2 lõi CPU cùng chạy. Việc tách đôi thành I-SRAM ($4\text{ KB}$ cho mã lệnh) và D-SRAM ($4\text{ KB}$ cho dữ liệu, stack, bộ đệm ma trận) theo kiến trúc Harvard cho phép nạp lệnh trên I-SRAM diễn ra song song trong cùng chu kỳ với đọc/ghi dữ liệu và truyền DMA trên D-SRAM.
+      \item Mở rộng dung lượng và phân vùng bảo mật cứng: Tăng gấp đôi bộ nhớ on-chip lên $8\text{ KB}$, tách rạch ròi phân vùng mã thực thi (chứa Secure Bootloader ở \texttt{0x0000--0x01FF} được bảo vệ bởi phần cứng \texttt{BOOT\_LOCK}) khỏi phân vùng dữ liệu động.
+      \item Tạo bài toán Multi-Macro Floorplan sát thực tế công nghiệp: Trong thiết kế vật lý, bố trí $2$ Hard Macro kích thước $80 \times 100\ \mu\text{m}$ đặt ra đúng thách thức quy hoạch mặt bằng đa macro (đặt đối xứng hai góc trên, giữ hành lang trung tâm cho \texttt{soc\_bus}, dựng Block Rings riêng cho từng macro và Halo $8\ \mu\text{m}$ chống tắc nghẽn chân pin).
     \end{itemize}
 
   \item \textbf{Kiến trúc Dual-Core CPU (\texttt{u\_cpu0}, \texttt{u\_cpu1}) giúp được gì?}
     \begin{itemize}[leftmargin=0.8cm, itemsep=1.5pt]
-      \item \textit{Tăng thông lượng xử lý song song mức luồng (TLP):} \texttt{CPU0} (Hart~0) đảm nhiệm khởi động Secure Bootloader, kiểm tra CRC-32, khởi tạo DMA/Mini-NPU và điều phối hệ thống; \texttt{CPU1} (Hart~1) được đánh thức linh hoạt theo địa chỉ \texttt{CORE1\_BOOT\_PC} để chạy đồng thời các tác vụ tính toán hoặc phục vụ ngoại vi. Hai lõi đồng bộ tài nguyên dùng chung an toàn thông qua phần cứng \texttt{SPINLOCK} nguyên tử và trao đổi thông điệp qua \texttt{MBOX\_0TO1/1TO0}. Kết quả mô phỏng thực đo trên \texttt{tb\_soc\_full} ghi nhận \texttt{CPU0} rút về $696$ lệnh và \texttt{CPU1} rút về song song $246$ lệnh (tổng $942$ lệnh trong $2.753$ chu kỳ, $\text{CPI}_{\text{Dual-Core}} = 2{,}92$).
-      \item \textit{Minh bạch giới hạn kiến trúc SMP học thuật:} Trong phạm vi dung lượng $8\text{ KB}$ on-chip, cả hai lõi dùng chung một Hard Macro \texttt{I-SRAM} 1RW (phát sinh tranh chấp nạp lệnh giữa \texttt{CPU0} và \texttt{CPU1} cộng với độ trễ đọc $2$ chu kỳ của \texttt{sram\_ctrl}, giải thích trực tiếp trị số đo $\text{CPI}_{\text{Dual-Core}} = 2{,}92$). Cơ chế chia sẻ dữ liệu vận hành theo mô hình \textit{Shared Scratchpad D-SRAM} kết hợp thanh ghi MMIO \texttt{SPINLOCK}/\texttt{MBOX} (không triển khai bộ đệm Cache Coherency, không mở rộng tập lệnh nguyên tử \texttt{RV32A} và không tích hợp bộ điều khiển ngắt ngoài \texttt{PLIC/CLINT}).
-      \item \textit{Kiểm chứng bài toán tranh chấp đa chủ và mở rộng quy mô PD:} Đưa vào bài toán phân xử bus đa chủ thực thụ và nhân đôi quy mô phần nhân xử lý ($4.894$ clock sinks), giúp khảo sát định lượng đầy đủ hiện tượng tắc nghẽn mật độ (\textit{Density Wall}), cân bằng cây xung nhịp (CCOpt) và hiệu quả cắt giảm gần $50\%$ công suất nhờ ICG Clock Gating.
+      \item Tăng thông lượng xử lý song song mức luồng (TLP): \texttt{CPU0} (Hart~0) đảm nhiệm khởi động Secure Bootloader, kiểm tra CRC-32, khởi tạo DMA/Mini-NPU và điều phối hệ thống; \texttt{CPU1} (Hart~1) được đánh thức linh hoạt theo địa chỉ \texttt{CORE1\_BOOT\_PC} để chạy đồng thời các tác vụ tính toán hoặc phục vụ ngoại vi. Hai lõi đồng bộ tài nguyên dùng chung an toàn thông qua phần cứng \texttt{SPINLOCK} nguyên tử và trao đổi thông điệp qua \texttt{MBOX\_0TO1/1TO0}. Kết quả mô phỏng thực đo trên \texttt{tb\_soc\_full} ghi nhận \texttt{CPU0} rút về $696$ lệnh và \texttt{CPU1} rút về song song $246$ lệnh (tổng $942$ lệnh trong $2.753$ chu kỳ, $\text{CPI}_{\text{Dual-Core}} = 2{,}92$).
+      \item Minh bạch giới hạn kiến trúc SMP học thuật: Trong phạm vi dung lượng $8\text{ KB}$ on-chip, cả hai lõi dùng chung một Hard Macro \texttt{I-SRAM} 1RW (phát sinh tranh chấp nạp lệnh giữa \texttt{CPU0} và \texttt{CPU1} cộng với độ trễ đọc $2$ chu kỳ của \texttt{sram\_ctrl}, giải thích trực tiếp trị số đo $\text{CPI}_{\text{Dual-Core}} = 2{,}92$). Cơ chế chia sẻ dữ liệu vận hành theo mô hình Shared Scratchpad D-SRAM kết hợp thanh ghi MMIO \texttt{SPINLOCK}/\texttt{MBOX} (không triển khai bộ đệm Cache Coherency, không mở rộng tập lệnh nguyên tử \texttt{RV32A} và không tích hợp bộ điều khiển ngắt ngoài \texttt{PLIC/CLINT}).
+      \item Kiểm chứng bài toán tranh chấp đa chủ và mở rộng quy mô PD: Đưa vào bài toán phân xử bus đa chủ thực thụ và nhân đôi quy mô phần nhân xử lý ($4.894$ clock sinks), giúp khảo sát định lượng đầy đủ hiện tượng tắc nghẽn mật độ (Density Wall), cân bằng cây xung nhịp (CCOpt) và hiệu quả cắt giảm gần $50\%$ công suất nhờ ICG Clock Gating.
     \end{itemize}
 
   \item \textbf{Bộ điều khiển DMA (\texttt{soc\_dma}) làm được gì?}
     \begin{itemize}[leftmargin=0.8cm, itemsep=1.5pt]
-      \item \textit{Giải phóng CPU khỏi vòng lặp sao chép dữ liệu khối (CPU Offloading):} Nếu không có DMA, để nạp $2$ ma trận $4\times 4$ INT8 từ D-SRAM vào Mini-NPU, CPU phải lặp tuần tự nhiều lệnh \texttt{LW} (đọc D-SRAM), tăng con trỏ và \texttt{SW} (ghi thanh ghi NPU), tiêu tốn nhiều chu kỳ pipeline và tắc nghẽn I-Fetch. Với \texttt{soc\_dma} đóng vai trò Master thứ 3 (ID~2), CPU chỉ cần ghi 4 thanh ghi cấu hình (\texttt{SRC\_ADDR}, \texttt{DST\_ADDR}, \texttt{LEN\_WORDS}, \texttt{CTRL.start}); sau đó DMA tự động đọc từng từ 32-bit đóng gói $4$ phần tử INT8 từ D-SRAM và bơm thẳng vào thanh ghi \texttt{A\_PACK/B\_PACK} của Mini-NPU (hoặc sao chép khối D-SRAM $\leftrightarrow$ D-SRAM).
-      \item \textit{Giữ mảng Systolic hoạt động hiệu quả và giảm công suất dư thừa:} Loại bỏ overhead lệnh điều khiển vòng lặp trên CPU, giúp \texttt{CPU0/CPU1} rảnh tay thực thi song song các ngoại vi khác (Timer, SPI, CRC-32) trong khi DMA đang nạp ma trận cho Mini-NPU.
+      \item Giải phóng CPU khỏi vòng lặp sao chép dữ liệu khối (CPU Offloading): Nếu không có DMA, để nạp $2$ ma trận $4\times 4$ INT8 từ D-SRAM vào Mini-NPU, CPU phải lặp tuần tự nhiều lệnh \texttt{LW} (đọc D-SRAM), tăng con trỏ và \texttt{SW} (ghi thanh ghi NPU), tiêu tốn nhiều chu kỳ pipeline và tắc nghẽn I-Fetch. Với \texttt{soc\_dma} đóng vai trò Master thứ 3 (ID~2), CPU chỉ cần ghi 4 thanh ghi cấu hình (\texttt{SRC\_ADDR}, \texttt{DST\_ADDR}, \texttt{LEN\_WORDS}, \texttt{CTRL.start}); sau đó DMA tự động đọc từng từ 32-bit đóng gói $4$ phần tử INT8 từ D-SRAM và bơm thẳng vào thanh ghi \texttt{A\_PACK/B\_PACK} của Mini-NPU (hoặc sao chép khối D-SRAM $\leftrightarrow$ D-SRAM).
+      \item Giữ mảng Systolic hoạt động hiệu quả và giảm công suất dư thừa: Loại bỏ overhead lệnh điều khiển vòng lặp trên CPU, giúp \texttt{CPU0/CPU1} rảnh tay thực thi song song các ngoại vi khác (Timer, SPI, CRC-32) trong khi DMA đang nạp ma trận cho Mini-NPU.
     \end{itemize}
 \end{enumerate}
 
@@ -122,39 +123,39 @@ Thay vì dừng ở mô hình tối giản 1 lõi, 1 SRAM và không có DMA, nh
 
 Bảng~\ref{tab:rtl_modules} liệt kê đầy đủ cấu trúc 16 module RTL trong danh sách biên dịch thống nhất (\texttt{rtl/filelist\_soc.f}), và Bảng~\ref{tab:bonus_impl} tóm tắt cách từng tính năng mở rộng (Bonus) được triển khai xuyên suốt từ RTL, Kiểm chứng đến Thiết kế Vật lý.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Danh mục các phân hệ và 16 module RTL trong thiết kế \texttt{soc\_top}.}
+\caption{Danh mục các phân hệ và 16 module RTL của thiết kế \texttt{soc\_top}}
 \label{tab:rtl_modules}
 \small
 \renewcommand{\arraystretch}{1.2}
-\begin{tabularx}{\linewidth}{|>{\bfseries}p{2.9cm}|p{3.9cm}|X|}
+\begin{tabularx}{\linewidth}{|>{\bfseries\raggedright\arraybackslash}p{2.9cm}|>{\raggedright\arraybackslash}p{3.9cm}|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{uitlight}
 Phân hệ & Tệp RTL (\texttt{rtl/}) & Chức năng và đặc điểm vi kiến trúc \\
 \hline
 Dual-Core RV32I (\texttt{u\_cpu0}, \texttt{u\_cpu1}) & \texttt{rv32i/rv32i\_core.v}, \texttt{rv32i/rv32i\_alu.v}, \texttt{rv32i/rv32i\_regfile.v} & 2 lõi 5 tầng IF/ID/EX/MEM/WB độc lập; tách stall front/back chống deadlock load-use; bảo toàn \texttt{ra} khi \texttt{JAL/JALR} sau \texttt{LW/SW}; ALU dùng Shared Adder + Unified Barrel Shifter (giảm $27{,}7\%$ diện tích); RegFile có async reset và WB-to-ID bypass; xuất \texttt{o\_instr\_retired}. \\
 \hline
-Bus và Dual-SRAM Harvard & \texttt{bus/soc\_bus.v}, \texttt{mem/sram\_ctrl.v} & Tách Shared I-SRAM ($4\text{ KB}$) và Shared D-SRAM ($4\text{ KB}$) bọc $2\times$ \texttt{sram\_2k\_macro} (trễ 2 chu kỳ đọc/ghi word, 4 chu kỳ byte/halfword RMW). Trọng tài Round-Robin 3 Master (\texttt{CPU0/CPU1/DMA}); chặn \textit{orphan ready} bằng \texttt{reg\_isram\_drop}/\texttt{reg\_d\_drop}; khóa ghi vùng boot khi \texttt{BOOT\_LOCK=1}. \\
+Bus và Dual-SRAM Harvard & \texttt{bus/soc\_bus.v}, \texttt{mem/sram\_ctrl.v} & Tách Shared I-SRAM ($4\text{ KB}$) và Shared D-SRAM ($4\text{ KB}$) bọc $2\times$ \texttt{sram\_2k\_macro} (trễ 2 chu kỳ đọc/ghi word, 4 chu kỳ byte/halfword RMW). Trọng tài Round-Robin 3 Master (\texttt{CPU0/CPU1/DMA}); chặn orphan ready bằng \texttt{reg\_isram\_drop}/\texttt{reg\_d\_drop}; khóa ghi vùng boot khi \texttt{BOOT\_LOCK=1}. \\
 \hline
-Mini-NPU và DMA & \texttt{accel/pe.v}, \texttt{accelerator\_top.v}, \texttt{accel\_wrapper.v}, \texttt{dma/soc\_dma.v} & Mảng Systolic $4\times 4$ (16 PE) chuẩn Diagonal Skewing với \textit{operand isolation}, tầng hậu xử lý (ReLU + dịch phải số học + bão hòa INT8) và thanh ghi \texttt{A\_PACK/B\_PACK}. Khối DMA (Master ID 2) truyền luồng ma trận trực tiếp từ D-SRAM sang NPU. \\
+Mini-NPU và DMA & \texttt{accel/pe.v}, \texttt{accelerator\_top.v}, \texttt{accel\_wrapper.v}, \texttt{dma/soc\_dma.v} & Mảng Systolic $4\times 4$ (16 PE) chuẩn Diagonal Skewing với operand isolation, tầng hậu xử lý (ReLU + dịch phải số học + bão hòa INT8) và thanh ghi \texttt{A\_PACK/B\_PACK}. Khối DMA (Master ID 2) truyền luồng ma trận trực tiếp từ D-SRAM sang NPU. \\
 \hline
 Bảo mật và SMP SysCtrl & \texttt{periph/soc\_crc32.v}, \texttt{periph/soc\_sysctrl.v} & Bộ tính phần cứng CRC-32 (IEEE 802.3, byte/word) cho Secure UART Bootloader; thanh ghi \texttt{BOOT\_LOCK} khóa cứng \texttt{0x0000\_0000--0x01FF}; Watchdog Timer (khóa nạp \texttt{0x5A5AA5A5}); thanh ghi SMP (\texttt{HART\_ID}, \texttt{CORE1\_CTRL/PC}, \texttt{SPINLOCK}, \texttt{MBOX\_0TO1/1TO0}) và bộ đếm \texttt{MCYCLE/MINSTRET0/1}. \\
 \hline
-Ngoại vi chuẩn & \texttt{periph/soc\_timer.v}, \texttt{periph/soc\_uart.v}, \texttt{periph/soc\_gpio.v}, \texttt{periph/soc\_spi.v} & Timer 32-bit kèm Prescaler; UART 8N1 (16-bit baud divider, mặc định $868$ chu kỳ/bit $\approx 115200\text{ bps}$ ở $100\text{ MHz}$); GPIO 16-bit có 2-FF sync chống trạng thái giả ổn định (\textit{metastability}); SPI Master 8-bit đủ 4 chế độ \texttt{(CPOL, CPHA)}. \\
+Ngoại vi chuẩn & \texttt{periph/soc\_timer.v}, \texttt{periph/soc\_uart.v}, \texttt{periph/soc\_gpio.v}, \texttt{periph/soc\_spi.v} & Timer 32-bit kèm Prescaler; UART 8N1 (16-bit baud divider, mặc định $868$ chu kỳ/bit hay $8.680\text{ ns/bit}$ ở $T = 10{,}000\text{ ns}$, tương ứng $115.207{,}37\text{ bps}$ cấu hình cho chuẩn $115200\text{ bps}$); GPIO 16-bit có 2-FF sync chống trạng thái giả ổn định (metastability); SPI Master 8-bit đủ 4 chế độ \texttt{(CPOL, CPHA)}. \\
 \hline
 Top-Level & \texttt{soc\_top.v} & Tích hợp toàn bộ 2 lõi, 2 SRAM macro, Bus, DMA, Mini-NPU và 6 ngoại vi; $20$ Primary Inputs và $37$ Primary Outputs. \\
 \hline
 \end{tabularx}
 \end{table}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Tổng hợp cách hiện thực và giá trị kỹ thuật của các hạng mục mở rộng (Bonus) trong đồ án.}
+\caption{Tổng hợp cách hiện thực và giá trị kỹ thuật của các hạng mục mở rộng}
 \label{tab:bonus_impl}
 \small
 \renewcommand{\arraystretch}{1.18}
-\begin{tabularx}{\linewidth}{|>{\bfseries\raggedright\arraybackslash}p{2.9cm}|X|>{\raggedright\arraybackslash}p{4.3cm}|}
+\begin{tabularx}{\linewidth}{|>{\bfseries\raggedright\arraybackslash}p{2.9cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}p{4.3cm}|}
 \hline
 \rowcolor{uitlight}
 Hạng mục Bonus & Cách thức triển khai thực tế trong RTL / Flow & Lợi ích kiến trúc và Vật lý \\
@@ -165,18 +166,18 @@ Dual-SRAM Harvard & Ghép $2\times$ \texttt{sram\_2k\_macro} tách kênh lệnh/
 \hline
 Simple DMA và NPU Post-Proc & Thêm Master ID 2 (\texttt{soc\_dma}) hỗ trợ \texttt{src\_inc/dst\_inc} bơm thẳng vào \texttt{A\_PACK/B\_PACK} của mảng Systolic $4\times 4$; tích hợp ReLU + Shift + INT8 Clamp. & Giải phóng CPU khỏi vòng lặp \texttt{LW/SW} nạp ma trận; hoàn chỉnh luồng suy luận INT8 trên phần cứng. \\
 \hline
-Secure Boot, CRC32, WDT và SPI & Viết firmware \texttt{bootloader.hex} ($85$ word), HW CRC-32, khóa ghi cứng \texttt{BOOT\_LOCK}, WDT 1-chu kỳ kèm lọc \textit{orphan-ready}, và SPI Master 4 chế độ. & Chặn nạp firmware lỗi CRC (\texttt{NAK}), bảo vệ vùng boot chống ghi đè và tự khôi phục khi treo hệ thống. \\
+Secure Boot, CRC32, WDT và SPI & Viết firmware \texttt{bootloader.hex} ($85$ word), HW CRC-32, khóa ghi cứng \texttt{BOOT\_LOCK}, WDT 1-chu kỳ kèm lọc orphan-ready, và SPI Master 4 chế độ. & Chặn nạp firmware lỗi CRC (\texttt{NAK}), bảo vệ vùng boot chống ghi đè và tự khôi phục khi treo hệ thống. \\
 \hline
 UVM, SVA và Conformal LEC & Xây dựng môi trường UVM-1.1d (4 Agents, Scoreboard, 8 CG, 11 SVA) trên QuestaSim và chứng minh Formal LEC trên cả 3 chặng RTL $\to$ Syn $\to$ PnR/ICG. & Kiểm chứng tự động không phụ thuộc soi sóng thủ công; đảm bảo tương đương logic tuyệt đối sau tổng hợp và ECO. \\
 \hline
-ICG, Sweep PPA, Tempus và Voltus & Chèn $161$ cell ICG trong Genus, quét 7 điểm Area--Power @ $100\text{ MHz}$, chạy Post-Route ECO, STA độc lập Tempus 2-View MMMC và Voltus IR-Drop (\texttt{techonly.cl}). & Power giảm $49{,}0\%$ ($1{,}6679\text{ mW}$), Die giảm $21{,}8\%$, Setup $+0{,}034\text{ ns}$, VDD Drop $0{,}176\text{ mV}$ ($0$ lỗi). \\
+ICG, Sweep PPA, ECO4, Tempus và Voltus & Chèn $161$ cell ICG trong Genus, quét 7 điểm Area--Power tại $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$), chạy Post-Route ECO4 theo slot filler + dồn 1D, STA độc lập Tempus 2-View MMMC (Pre-CTS và Post-CTS) và Voltus IR-Drop (\texttt{techonly.cl}). & Power giảm $48{,}9\%$ ($1{,}6688\text{ mW}$), Die giảm $21{,}8\%$, Innovus $+0{,}032/+0{,}142\text{ ns}$ ($0$ \texttt{max\_tran}), Tempus Post-CTS \texttt{MET} ($+0{,}025/+0{,}005\text{ ns}$), VDD Drop $0{,}176\text{ mV}$ ($0$ lỗi). \\
 \hline
 \end{tabularx}
 \end{table}
 
 \section{Bản đồ bộ nhớ (Memory Map) và Bộ Firmware kiểm thử}
 
-Không gian địa chỉ 32-bit được phân hoạch gọn gàng theo chuẩn bộ nhớ ánh xạ (\textit{Memory-Mapped I/O}) như trong Bảng~\ref{tab:memmap}. Đồng thời, nhóm xây dựng bộ hợp ngữ \texttt{scripts/rv32i\_asm.py} biên dịch các chương trình firmware kiểm thử thực tế nạp trực tiếp vào I-SRAM:
+Không gian địa chỉ 32-bit được phân hoạch gọn gàng theo chuẩn bộ nhớ ánh xạ (Memory-Mapped I/O) như trong Bảng~\ref{tab:memmap}. Đồng thời, nhóm xây dựng bộ hợp ngữ \texttt{scripts/rv32i\_asm.py} biên dịch các chương trình firmware kiểm thử thực tế nạp trực tiếp vào I-SRAM:
 \begin{enumerate}[leftmargin=1.2cm, itemsep=2pt]
   \item \texttt{soc\_full\_test.hex} ($438$ word): Chương trình tự kiểm tra 2 giai đoạn. Giai đoạn~1 kiểm chứng RV32I ISA/hazards, D-SRAM RMW, Dual-Core SMP (khởi động CPU1, tranh chấp Spinlock, trao đổi Mailbox), DMA stream sang Mini-NPU $4\times 4$ cùng hậu xử lý, Timer, SPI 4-mode loopback, HW CRC-32 (\texttt{"123456789"} $\to$ \texttt{0xCBF43926}) và chặn ghi trái phép \texttt{BOOT\_LOCK}. Tiếp theo, chương trình cố tình để Watchdog tràn gây reboot. Giai đoạn~2 xác minh khôi phục sạch sau Watchdog và đọc bộ đếm hiệu năng.
   \item \texttt{bootloader.hex} ($85$ word): Chương trình nạp bảo mật đặt trong vùng khóa \texttt{0x0000\_0000}--\texttt{0x01FF}, đồng bộ byte \texttt{0x7F $\to$ 'y'}, nạp ảnh ứng dụng vào \texttt{0x0000\_0200} và tính song song HW CRC-32. Nếu sai CRC, bootloader trả \texttt{NAK (0x15)} và từ chối chạy. Nếu đúng, bootloader trả \texttt{EOT (0x04)}, kích hoạt \texttt{BOOT\_LOCK=1} và nhảy sang ứng dụng.
@@ -184,13 +185,13 @@ Không gian địa chỉ 32-bit được phân hoạch gọn gàng theo chuẩn 
   \item \texttt{soc\_cov\_closure.hex} ($721$ word): Firmware phục vụ bài test UVM đóng kín độ phủ các tổ hợp góc cạnh của ALU/branch, RMW trên cả I-SRAM/D-SRAM, 4 chế độ SPI, 36 tổ hợp DMA/Bus và các trạng thái hậu xử lý Mini-NPU.
 \end{enumerate}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Bản đồ phân vùng địa chỉ (Memory Map) của hệ thống Dual-Core RV32I SoC.}
+\caption{Bản đồ phân vùng địa chỉ bộ nhớ của hệ thống Dual-Core RV32I SoC}
 \label{tab:memmap}
 \small
 \renewcommand{\arraystretch}{1.18}
-\begin{tabularx}{\linewidth}{|l|l|X|}
+\begin{tabularx}{\linewidth}{|l|l|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{uitlight}
 \textbf{Dải địa chỉ} & \textbf{Phân vùng / Ngoại vi} & \textbf{Ghi chú truy cập và Bảo mật} \\
@@ -210,4 +211,4 @@ Không gian địa chỉ 32-bit được phân hoạch gọn gàng theo chuẩn 
 \end{tabularx}
 \end{table}
 
-\paragraph{Lưu ý kiến trúc về Reset bất đồng bộ và Watchdog Reset:} Ngõ vào \texttt{i\_resetn} là reset cứng bất đồng bộ tích cực mức thấp được khai báo \texttt{set\_false\_path -from [get\_ports i\_resetn]} trong \texttt{sdc/soc.sdc} với giả định đồng bộ hóa ngoài lõi (bản thiết kế học thuật hiện tại chưa tích hợp khối \textit{Reset Synchronizer} nội chip để phân tích STA \textit{Recovery/Removal}). Với cơ chế reset mềm, xung \texttt{w\_wdt\_rst} (độ rộng đúng $1$ chu kỳ xung nhịp) đưa trực tiếp \texttt{CPU0}, \texttt{DMA}, trạng thái \texttt{SPINLOCK/MBOX} và hai bộ lọc bus về trạng thái khởi tạo, đồng thời đưa \texttt{CPU1} về trạng thái tạm dừng (\texttt{core1\_en = 0}). Các ngoại vi slave (\texttt{NPU}, \texttt{CRC32}, \texttt{SPI}, \texttt{UART}, \texttt{Timer}) cố ý không nối \texttt{w\_wdt\_rst} nhằm bảo toàn trạng thái gỡ lỗi và log truyền nối tiếp xuyên qua lần reboot (đánh đổi việc firmware sau khởi động lại phải chủ động cấu hình lại thanh ghi \texttt{CTRL} của ngoại vi trước khi tái sử dụng).
+\paragraph{Lưu ý kiến trúc về Reset bất đồng bộ và Watchdog Reset:} Ngõ vào \texttt{i\_resetn} là reset cứng bất đồng bộ tích cực mức thấp được khai báo \texttt{set\_false\_path -from [get\_ports i\_resetn]} trong \texttt{sdc/soc.sdc} với giả định đồng bộ hóa ngoài lõi (bản thiết kế học thuật hiện tại chưa tích hợp khối Reset Synchronizer nội chip để phân tích STA Recovery/Removal). Với cơ chế reset mềm, xung \texttt{w\_wdt\_rst} (độ rộng đúng $1$ chu kỳ xung nhịp) đưa trực tiếp \texttt{CPU0}, \texttt{DMA}, trạng thái \texttt{SPINLOCK/MBOX} và hai bộ lọc bus về trạng thái khởi tạo, đồng thời đưa \texttt{CPU1} về trạng thái tạm dừng (\texttt{core1\_en = 0}). Các ngoại vi slave (\texttt{NPU}, \texttt{CRC32}, \texttt{SPI}, \texttt{UART}, \texttt{Timer}) cố ý không nối \texttt{w\_wdt\_rst} nhằm bảo toàn trạng thái gỡ lỗi và log truyền nối tiếp xuyên qua lần reboot (đánh đổi việc firmware sau khởi động lại phải chủ động cấu hình lại thanh ghi \texttt{CTRL} của ngoại vi trước khi tái sử dụng).

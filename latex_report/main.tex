@@ -49,11 +49,10 @@
   ItalicFont=texgyretermes-italic.otf,
   BoldItalicFont=texgyretermes-bolditalic.otf
 ]
-\setmonofont{LiberationMono-Regular.ttf}[
-  Scale=0.84,
-  BoldFont=LiberationMono-Bold.ttf,
-  ItalicFont=LiberationMono-Italic.ttf,
-  BoldItalicFont=LiberationMono-BoldItalic.ttf
+\setmonofont{texgyretermes-regular.otf}[
+  BoldFont=texgyretermes-bold.otf,
+  ItalicFont=texgyretermes-italic.otf,
+  BoldItalicFont=texgyretermes-bolditalic.otf
 ]
 \setmathfont{texgyretermes-math.otf}
 
@@ -68,6 +67,7 @@
 \usepackage{longtable}
 \usepackage{graphicx}
 \usepackage{float}
+\usepackage[section]{placeins}
 \usepackage[table]{xcolor}
 \usepackage{enumitem}
 \usepackage{caption}
@@ -76,7 +76,11 @@
 \usepackage{tikz}
 \usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc, fit, backgrounds}
 \usepackage{pgfplots}
-\pgfplotsset{compat=1.18}
+\pgfplotsset{
+  compat=1.18,
+  /pgf/number format/use comma,
+  /pgf/number format/1000 sep={.}
+}
 
 \usepackage{tcolorbox}
 \tcbuselibrary{skins, breakable}
@@ -110,7 +114,7 @@
 \usepackage{listings}
 \lstdefinestyle{edastyle}{
   backgroundcolor=\color{codebg},
-  commentstyle=\itshape\color{black!60},
+  commentstyle=\color{black!60},
   keywordstyle=\bfseries\color{black},
   stringstyle=\color{black!80},
   basicstyle=\rmfamily\small,
@@ -152,7 +156,7 @@
 \titleformat{\subsection}
   {\normalfont\fontsize{12.5}{15}\bfseries\color{black}}{\thesubsection}{0.7em}{}
 \titleformat{\subsubsection}
-  {\normalfont\fontsize{12}{14.5}\bfseries\itshape\color{black}}{\thesubsubsection}{0.6em}{}
+  {\normalfont\fontsize{12}{14.5}\bfseries\color{black}}{\thesubsubsection}{0.6em}{}
 
 \usepackage{tocloft}
 \renewcommand{\cftchapfont}{\bfseries}
@@ -170,8 +174,8 @@
 \usepackage{fancyhdr}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\fontsize{9}{11}\selectfont\textit{Đồ án cuối khóa CE434.R11 -- Nhóm \TenNhom}}
-\fancyhead[R]{\fontsize{9}{11}\selectfont\textit{Dual-Core RV32I SoC -- Cadence GPDK 45nm}}
+\fancyhead[L]{\fontsize{9}{11}\selectfont Đồ án cuối khóa CE434.R11 -- Nhóm \TenNhom}
+\fancyhead[R]{\fontsize{9}{11}\selectfont Dual-Core RV32I SoC -- Cadence GPDK 45nm}
 \fancyfoot[C]{\fontsize{10}{12}\selectfont\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\footrulewidth}{0pt}
@@ -195,7 +199,9 @@
   pdfauthor={Nhom PDK - UIT}
 }
 
-\captionsetup{font=small, labelfont=bf}
+\captionsetup{font=small, labelfont=bf, labelsep=colon}
+\captionsetup[table]{skip=6pt}
+\captionsetup[figure]{skip=6pt}
 \captionsetup[lstlisting]{font=small, labelfont=bf, justification=raggedright, singlelinecheck=false}
 
 % ==============================================================================

@@ -2,38 +2,39 @@
 % CHƯƠNG 1: GIỚI THIỆU ĐỀ TÀI VÀ YÊU CẦU THIẾT KẾ
 % ==============================================================================
 \chapter{GIỚI THIỆU ĐỀ TÀI VÀ YÊU CẦU THIẾT KẾ}
+\label{ch:overview}
 
 \section{Đặt vấn đề và Mục tiêu đồ án}
-Trong quy trình thiết kế vi mạch tích hợp chuyên dụng (ASIC), chuyển từ mô tả phần cứng mức truyền thanh ghi (\textit{Register Transfer Level}, viết tắt RTL) sang bố cục mặt nạ vật lý (\textit{GDSII}) đòi hỏi cân bằng chặt chẽ ba chỉ số \textbf{PPA}: \textit{Power} (công suất tiêu thụ), \textit{Performance} (tần số hoạt động và đóng kín timing) và \textit{Area} (diện tích đế bán dẫn). Đồ án cuối khóa học phần \textbf{CE434.R11} (Chuyên đề thiết kế vi mạch 1) đặt mục tiêu hiện thực hóa trọn vẹn dòng chảy \textit{RTL-to-GDSII} cho một hệ thống SoC dùng lõi RISC-V RV32I tích hợp Hard Macro SRAM, khối tăng tốc phần cứng và các ngoại vi chuẩn trên tiến trình \textbf{Cadence GPDK 45nm}.
+Trong quy trình thiết kế vi mạch tích hợp chuyên dụng (ASIC), chuyển từ mô tả phần cứng mức truyền thanh ghi (Register Transfer Level, viết tắt RTL) sang bố cục mặt nạ vật lý (GDSII) đòi hỏi cân bằng chặt chẽ ba chỉ số PPA: Power (công suất tiêu thụ), Performance (tần số hoạt động và đóng kín timing) và Area (diện tích đế bán dẫn). Đồ án cuối khóa học phần CE434.R11 (Chuyên đề thiết kế vi mạch 1) đặt mục tiêu hiện thực hóa trọn vẹn dòng chảy RTL-to-GDSII cho một hệ thống SoC dùng lõi RISC-V RV32I tích hợp Hard Macro SRAM, khối tăng tốc phần cứng và các ngoại vi chuẩn trên tiến trình Cadence GPDK 45nm.
 
-Bên cạnh việc đáp ứng đầy đủ đặc tả bắt buộc của môn học, nhóm \textbf{PDK} mở rộng thiết kế lên kiến trúc \textbf{Dual-Core SMP RV32I} với \textbf{2 Hard Macro SRAM} tách Harvard, mạng bus đa chủ (\textit{3-Master Round-Robin}), bộ truyền \textbf{DMA}, cơ chế bảo mật khởi động (\textit{Secure UART Bootloader + HW CRC-32 + Boot-Lock}), Watchdog Timer và SPI Master 4 chế độ. Toàn bộ hệ thống được kiểm chứng và tối ưu PPA trên hai góc PVT thực tế từ mức RTL đến mặt nạ GDSII, kèm phân tích sụt áp lưới nguồn trên Voltus.
+Bên cạnh việc đáp ứng đầy đủ đặc tả bắt buộc của môn học, nhóm PDK mở rộng thiết kế lên kiến trúc Dual-Core SMP RV32I với 2 Hard Macro SRAM tách Harvard, mạng bus đa chủ (3-Master Round-Robin), bộ truyền DMA, cơ chế bảo mật khởi động (Secure UART Bootloader + HW CRC-32 + Boot-Lock), Watchdog Timer và SPI Master 4 chế độ. Toàn bộ hệ thống được kiểm chứng và tối ưu PPA trên hai góc PVT thực tế từ mức RTL đến mặt nạ GDSII, kèm phân tích sụt áp lưới nguồn trên Voltus.
 
 \section{Đối chiếu Yêu cầu Học phần và Phạm vi Hiện thực Mở rộng}
 
 Bảng~\ref{tab:spec_comparison} tổng hợp đối chiếu trực tiếp giữa yêu cầu tối thiểu của đồ án CE434.R11 và phạm vi kỹ thuật nhóm đã hoàn thiện, xác minh bằng log thực chạy trên máy chủ EDA.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Đối chiếu yêu cầu tối thiểu của đồ án CE434.R11 và phạm vi hiện thực của Nhóm PDK.}
+\caption{Đối chiếu yêu cầu tối thiểu của học phần CE434.R11 và phạm vi hiện thực của nhóm PDK}
 \label{tab:spec_comparison}
 \small
 \renewcommand{\arraystretch}{1.22}
-\begin{tabularx}{\linewidth}{|>{\bfseries}p{3.0cm}|p{4.3cm}|X|}
+\begin{tabularx}{\linewidth}{|>{\bfseries\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{uitlight}
 Hạng mục & Yêu cầu tối thiểu (CE434.R11) & Hiện thực mở rộng của Nhóm PDK \\
 \hline
-Lõi xử lý CPU & Single-Core RISC-V RV32I (1 Master). & \textbf{Dual-Core SMP RV32I} (\texttt{u\_cpu0}, \texttt{u\_cpu1}, pipeline 5 tầng, Forwarding + Load-Use Hazard, Shared Adder + Unified Barrel Shifter). \\
+Lõi xử lý CPU & Single-Core RISC-V RV32I (1 Master). & Dual-Core SMP RV32I (\texttt{u\_cpu0}, \texttt{u\_cpu1}, pipeline 5 tầng, Forwarding + Load-Use Hazard, Shared Adder + Unified Barrel Shifter). \\
 \hline
-Bộ nhớ SRAM & $1\times$ Hard Macro \texttt{sram\_2k\_macro} ($4\text{ KB}$). & \textbf{$2\times$ Hard Macro \texttt{sram\_2k\_macro}} (tổng $8\text{ KB}$, kiến trúc Harvard tách I-SRAM và D-SRAM phục vụ bài toán \textit{Multi-Macro Floorplan}). \\
+Bộ nhớ SRAM & $1\times$ Hard Macro \texttt{sram\_2k\_macro} ($4\text{ KB}$). & $2\times$ Hard Macro \texttt{sram\_2k\_macro} (tổng $8\text{ KB}$, kiến trúc Harvard tách I-SRAM và D-SRAM phục vụ bài toán Multi-Macro Floorplan). \\
 \hline
-Khối tăng tốc & $\ge 1$ Accelerator có Wrapper giao tiếp bus. & \textbf{Systolic Array $4\times 4$ Mini-NPU} (16 PE tích lũy đường chéo + tầng hậu xử lý ReLU / Shift / INT8 Clamp) + \textbf{Simple DMA Master}. \\
+Khối tăng tốc & $\ge 1$ Accelerator có Wrapper giao tiếp bus. & Systolic Array $4\times 4$ Mini-NPU (16 PE tích lũy đường chéo + tầng hậu xử lý ReLU / Shift / INT8 Clamp) + Simple DMA Master. \\
 \hline
-Ngoại vi & 3 ngoại vi cơ bản: Timer, UART, GPIO. & Đủ 3 ngoại vi chuẩn + \textbf{HW CRC-32 IEEE 802.3}, \textbf{SPI Master 4-mode}, \textbf{Watchdog Timer}, \textbf{SysCtrl SMP} (Spinlock, Mailbox, Perf Counters) và \textbf{Secure UART Bootloader}. \\
+Ngoại vi & 3 ngoại vi cơ bản: Timer, UART, GPIO. & Đủ 3 ngoại vi chuẩn + HW CRC-32 IEEE 802.3, SPI Master 4-mode, Watchdog Timer, SysCtrl SMP (Spinlock, Mailbox, Perf Counters) và Secure UART Bootloader. \\
 \hline
-Tiến trình và Tần số & Cadence GPDK 45nm, tối thiểu $f \ge 50\text{ MHz}$ ($T \le 20\text{ ns}$). & Cadence GPDK 45nm, mục tiêu \textbf{$100\text{ MHz}$} ($T = 10{,}0\text{ ns}$, gấp đôi yêu cầu), kiểm tra 2 góc PVT thật: Slow $0{,}9\text{ V}/125^\circ\text{C}$ và Fast $1{,}1\text{ V}/0^\circ\text{C}$. \\
+Tiến trình và Tần số & Cadence GPDK 45nm, tối thiểu $f \ge 50\text{ MHz}$ ($T \le 20\text{ ns}$). & Cadence GPDK 45nm, mục tiêu $100\text{ MHz}$ ($T = 10{,}0\text{ ns}$, gấp đôi yêu cầu), kiểm tra 2 góc PVT thật: Slow $0{,}9\text{ V}/125^\circ\text{C}$ và Fast $1{,}1\text{ V}/0^\circ\text{C}$. \\
 \hline
-Kiểm chứng và Tối ưu PPA & Synthesis, PnR, STA và đánh giá PPA. & Chuỗi kiểm chứng 5 tầng (\textbf{Verilator}, \textbf{Xcelium RTL/GLS}, \textbf{UVM-1.1d + SVA}, \textbf{Conformal LEC 3/3 100\%}, \textbf{Tempus 2-View MMMC}) + \textbf{Genus 5 kịch bản (ICG)} + \textbf{Khảo sát đánh đổi Area--Power 7 điểm @ 100 MHz} + \textbf{Post-Route ECO} + \textbf{Voltus Static IR-Drop}. \\
+Kiểm chứng và Tối ưu PPA & Synthesis, PnR, STA và đánh giá PPA. & Chuỗi kiểm chứng 5 tầng (Verilator, Xcelium RTL $2/2$ và Post-PnR GLS $4/4$, UVM-1.1d + SVA, Conformal LEC $3/3$ 100\%, Tempus 2-View MMMC Post-CTS \texttt{MET}) + Genus 5 kịch bản (ICG) + Khảo sát đánh đổi Area--Power 7 điểm tại $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$) + Post-Route ECO4 ($0$ \texttt{max\_transition}) + Voltus Static IR-Drop. \\
 \hline
 \end{tabularx}
 \end{table}
@@ -42,7 +43,7 @@ Kiểm chứng và Tối ưu PPA & Synthesis, PnR, STA và đánh giá PPA. & Ch
 Toàn bộ thực nghiệm phần cứng trong báo cáo được chạy trực tiếp trên hệ sinh thái công cụ thương mại và mã nguồn mở chuẩn hóa:
 \begin{itemize}[leftmargin=1.2cm, itemsep=2pt]
   \item \textbf{Kiểm tra tĩnh mã nguồn RTL:} Verilator 5.029 (\texttt{--lint-only -Wall --sv --no-timing}) kiểm tra toàn bộ $16$ tệp RTL tổng hợp cùng mô hình hành vi SRAM (\texttt{sim/sram\_2k\_macro.v}).
-  \item \textbf{Mô phỏng và Kiểm chứng chức năng:} Cadence Xcelium 24.03-s013 (mô phỏng RTL và Post-PnR GLS), Siemens QuestaSim-64 2021.2\_1 (\texttt{UVM-1.1d} + SVA + \texttt{vcover}), Cadence Conformal LEC 24.10 (kiểm tra tương đương hình thức).
+  \item \textbf{Mô phỏng và Kiểm chứng chức năng:} Cadence Xcelium 24.03-s013 (mô phỏng RTL và Post-PnR GLS), Siemens QuestaSim (\texttt{UVM-1.1d} + SVA + \texttt{vcover}), Cadence Conformal LEC 24.10 (kiểm tra tương đương hình thức).
   \item \textbf{Thiết kế Vật lý và Ký xác nhận (Sign-off):} Cadence Genus 21.10 (Logic Synthesis + ICG Clock Gating), Cadence Innovus 21.19-s058\_1 (Floorplan, PDN, Placement, CCOpt CTS, NanoRoute, ECO, RC Extraction, GDSII), Cadence Tempus 23.14-s089\_1 (Standalone 2-View MMMC STA + SI-Aware + Power) và Cadence Voltus 23.14 (Static IR-Drop, Ground Bounce và RLRP).
 \end{itemize}
 
@@ -52,6 +53,6 @@ Báo cáo được tổ chức thành 6 chương:
   \item \textbf{Chương 2:} Phân tích nguồn gốc mã nguồn mở, quy trình chỉnh sửa--kết nối RTL kèm bằng chứng mã nguồn, lý giải quyết định kiến trúc (Dual-SRAM, Dual-Core, DMA), cách thực thi các tính năng mở rộng và bản đồ bộ nhớ.
   \item \textbf{Chương 3:} Trình bày chuỗi kiểm chứng chức năng đa tầng, chuẩn kiểm thử thực tế, kiểm tra từng phân hệ và luồng dữ liệu kiểm thử toàn trình.
   \item \textbf{Chương 4:} Mô tả chi tiết từng bước thực thi dòng chảy tổng hợp logic và thiết kế vật lý RTL-to-GDSII cùng giải thích sự phân bố theo 3 góc nhìn (vị trí vật lý trên Die, diện tích và công suất).
-  \item \textbf{Chương 5:} Phân tích cơ sở chốt tần số $100\text{ MHz}$, thực nghiệm đánh đổi PPA Area--Power 7 điểm, đối chiếu Innovus với Tempus, phân tích sụt áp Voltus IR-Drop và giới hạn kit GPDK45.
+  \item \textbf{Chương 5:} Phân tích cơ sở chốt tần số $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$), thực nghiệm đánh đổi PPA Area--Power 7 điểm, kỹ thuật Post-Route ECO4 khử hoàn toàn vi phạm \texttt{max\_transition}, đối chiếu Innovus với Tempus 2-View MMMC (Pre-CTS và Post-CTS), phân tích sụt áp Voltus IR-Drop và giới hạn kit GPDK45.
   \item \textbf{Chương 6:} Tổng kết 10 tiêu chí nghiệm thu Sign-off, đối chứng tệp log/SHA-256, kiểm định chéo ECO và hướng phát triển.
 \end{itemize}

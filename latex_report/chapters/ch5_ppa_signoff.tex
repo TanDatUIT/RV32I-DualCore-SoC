@@ -1,57 +1,58 @@
 % ==============================================================================
-% CHƯƠNG 5: CHỐT TẦN SỐ, KHẢO SÁT ĐÁNH ĐỔI PPA & SIGN-OFF TEMPUS -- VOLTUS
+% CHƯƠNG 5: CHỐT TẦN SỐ, KHẢO SÁT ĐÁNH ĐỔI PPA, ECO4 & SIGN-OFF TEMPUS -- VOLTUS
 % ==============================================================================
-\chapter{CƠ SỞ CHỐT TẦN SỐ 100 MHz, ĐÁNH ĐỔI PPA AREA--POWER VÀ SIGN-OFF TEMPUS -- VOLTUS}
+\chapter{CƠ SỞ CHỐT TẦN SỐ 100 MHz, ĐÁNH ĐỔI PPA, KỸ THUẬT ECO4 VÀ SIGN-OFF TEMPUS -- VOLTUS}
+\label{ch:ppa_signoff}
 
-\section{Cơ sở Kỹ thuật Chốt Tần số Hoạt động tại 100 MHz ($T = 10{,}0\text{ ns}$)}
+\section{Cơ sở Kỹ thuật Chốt Tần số Hoạt động tại 100 MHz (\texorpdfstring{$T = 10{,}000\text{ ns}$}{T = 10,000 ns})}
 
-Một quyết định thiết kế quan trọng trong đồ án là \textbf{vì sao chốt tần số sign-off cuối cùng tại $100\text{ MHz}$ ($T = 10{,}0\text{ ns}$)} thay vì dừng ở mức tối thiểu $50\text{ MHz}$ hay cố ép lên $150\text{--}250\text{ MHz}$. Quyết định này dựa trên 4 cơ sở định lượng trực tiếp từ thực nghiệm tổng hợp và định tuyến vật lý:
+Một quyết định thiết kế quan trọng trong đồ án là vì sao chốt tần số sign-off cuối cùng tại $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$) thay vì dừng ở mức tối thiểu $50\text{ MHz}$ hay cố ép lên $150\text{--}250\text{ MHz}$. Quyết định này dựa trên 4 cơ sở định lượng trực tiếp từ thực nghiệm tổng hợp và định tuyến vật lý:
 
 \begin{enumerate}[leftmargin=1.15cm, itemsep=2.5pt]
-  \item \textbf{Đạt gấp đôi yêu cầu hiệu năng tối thiểu của đồ án:} Đặc tả học phần yêu cầu tần số tối thiểu $f \ge 50\text{ MHz}$ ($T \le 20\text{ ns}$). Việc đóng kín timing tại $100\text{ MHz}$ mang lại tốc độ xử lý gấp $2\times$ chỉ tiêu yêu cầu trên hệ thống đã mở rộng lên Dual-Core SMP + 2 Hard Macro SRAM + DMA + Mini-NPU.
-  \item \textbf{Phản ánh chính xác giới hạn vật lý thực tế sau định tuyến (Post-Route vs Pre-Layout):} Ở bước tổng hợp logic tiền bố cục (Genus, dùng mô hình tải dây ước lượng), mạch có thể đóng đến $250\text{ MHz}$ ($\text{WNS}=+0{,}0001\text{ ns}$), nhưng phải trả giá bằng công suất tăng vọt lên $5{,}5978\text{ mW}$ (gấp $8{,}6\times$ so với bản ICG $100\text{ MHz}$ tại Genus) và diện tích cell phình lên $84.598\ \mu\text{m}^2$. Khi bước vào Place and Route thực tế với ký sinh RC trích xuất đầy đủ (\texttt{soc\_top.spef}, $123.248$ tụ xuyên nhiễu SI), 2 góc PVT có OCV+CPPR và quãng dây vòng qua Halo $8\ \mu\text{m}$ của 2 Hard Macro SRAM, tổng trễ datapath trên đường tới hạn dài nhất (\texttt{u\_cpu0} tầng MEM/WB $\to$ cập nhật \texttt{PC}) đo thực tế là $9{,}785\text{--}9{,}801\text{ ns}$. Vì vậy, $100\text{ MHz}$ nằm đúng ngưỡng đóng kín timing vật lý an toàn: bản \texttt{Base55} không ICG chỉ đạt $\sim 95{,}8\text{ MHz}$, \texttt{FP2} đạt $\sim 99{,}8\text{ MHz}$, còn bản tối ưu \texttt{FP6 (ICG 65\%, Post-ECO)} đóng dương sạch tại \textbf{$100{,}0\text{ MHz}$} ($\text{WNS}=+0{,}034\text{ ns}$ trên Innovus, $\sim 99{,}3\text{ MHz}$ trên Tempus độc lập).
-  \item \textbf{Điểm cân bằng tối ưu toàn cục về PPA:} Nếu đẩy tần số mục tiêu vượt $100\text{ MHz}$ ở Post-Route, bộ tối ưu buộc phải phóng đại kích thước cổng (\textit{upsizing}) và chèn dày buffer, làm phình mật độ chạm ngưỡng bão hòa, tăng mạnh công suất động và phát sinh lỗi DRC. Ngược lại, chốt tại $100\text{ MHz}$ kết hợp ICG Clock Gating giúp giữ Die nhỏ gọn ($135.382{,}4\ \mu\text{m}^2$, $-21{,}8\%$), cắt giảm $49{,}0\%$ công suất xuống $1{,}6679\text{ mW}$, đóng dương trên Innovus 2-Corner ($+0{,}034\text{ ns}$ Setup / $+0{,}142\text{ ns}$ Hold) và sạch $0$ DRC / $0$ Antenna / $0$ Connectivity (còn $42$ net datapath vượt ngưỡng \texttt{max\_transition} $280\text{ ps}$ và $-0{,}071/-0{,}016\text{ ns}$ trên Tempus độc lập do chênh lệch \texttt{update\_io\_latency}, đạt $\approx 99{,}3\text{ MHz}$).
-  \item \textbf{Tương thích chính xác với tốc độ truyền UART công nghiệp:} Tần số $100\text{ MHz}$ cho hệ số chia baudrate chuẩn $115200\text{ bps}$ rất sát ($\text{PR\_UART\_CLKS\_PER\_BIT} = \lfloor 10^8 / 115200 + 0{,}5 \rfloor = 868$, sai số tốc độ baud chỉ $0{,}006\%$), bảo đảm độ tin cậy khi chạy Secure UART Bootloader ở Post-PnR GLS.
+  \item \textbf{Đạt gấp đôi yêu cầu hiệu năng tối thiểu của đồ án:} Đặc tả học phần yêu cầu tần số tối thiểu $f \ge 50\text{ MHz}$ ($T \le 20{,}000\text{ ns}$). Việc đóng kín timing tại $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$) mang lại tốc độ xử lý gấp $2\times$ chỉ tiêu yêu cầu trên hệ thống đã mở rộng lên Dual-Core SMP + 2 Hard Macro SRAM + DMA + Mini-NPU.
+  \item \textbf{Phản ánh chính xác giới hạn vật lý thực tế sau định tuyến (Post-Route vs Pre-Layout):} Ở bước tổng hợp logic tiền bố cục (Genus, dùng mô hình tải dây ước lượng), mạch có thể đóng ở chu kỳ $4{,}000\text{ ns}$ ($250\text{ MHz}$, $\text{WNS}=+0{,}0001\text{ ns}$), nhưng phải trả giá bằng công suất tăng vọt lên $5{,}5978\text{ mW}$ (gấp $8{,}63\times$ so với bản ICG $0{,}6488\text{ mW}$ tại Genus; tỷ số chính xác $5{,}5978/0{,}6488 = 8{,}6279$) và diện tích cell phình lên $84.598{,}206\ \mu\text{m}^2$. Khi bước vào Place and Route thực tế với ký sinh RC trích xuất đầy đủ (\texttt{soc\_top.spef}, $123.884$ tụ xuyên nhiễu SI trên bản chốt \texttt{FP6\_icg\_eco4}), 2 góc PVT có OCV+CPPR và quãng dây vòng qua Halo $8\ \mu\text{m}$ của 2 Hard Macro SRAM, tổng trễ datapath trên đường tới hạn dài nhất (\texttt{u\_cpu0} tầng MEM/WB $\to$ cập nhật \texttt{PC}) đo thực tế là $9{,}787\text{--}9{,}802\text{ ns}$. Vì vậy, $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$) nằm đúng ngưỡng đóng kín timing vật lý an toàn: bản \texttt{Base55} không ICG còn $\text{WNS}=-0{,}441\text{ ns}$ ($\text{TNS}=-1{,}210\text{ ns}$, $7$ đường vi phạm), \texttt{FP2} còn $\text{WNS}=-0{,}016\text{ ns}$ ($1$ đường vi phạm), trong khi bản chốt \texttt{FP6\_icg\_eco4} (ICG 65\%, Post-ECO4) đóng dương sạch tại $T = 10{,}000\text{ ns}$ trên cả Innovus 2-Corner ($\text{WNS}=+0{,}032\text{ ns}$ Setup, $+0{,}142\text{ ns}$ Hold) lẫn Tempus 23.14 2-View MMMC đồng bộ hậu CTS (\texttt{MET}, $0$ vi phạm: Setup $+0{,}025\text{ ns}$, Hold $+0{,}005\text{ ns}$).
+  \item \textbf{Điểm cân bằng tối ưu toàn cục về PPA:} Nếu đẩy tần số mục tiêu vượt $100\text{ MHz}$ ở Post-Route, bộ tối ưu buộc phải phóng đại kích thước cổng (upsizing) và chèn dày buffer, làm phình mật độ chạm ngưỡng bão hòa, tăng mạnh công suất động và phát sinh lỗi DRC. Ngược lại, chốt tại $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$) kết hợp ICG Clock Gating và vòng Post-Route ECO4 giúp giữ Die nhỏ gọn ($135.382{,}41\ \mu\text{m}^2$, $-21{,}8\%$), cắt giảm $48{,}9\%$ công suất xuống $1{,}6688\text{ mW}$ (Innovus) / $0{,}9001\text{ mW}$ (Tempus), đóng dương trên cả Innovus 2-Corner ($+0{,}032/+0{,}142\text{ ns}$) lẫn Tempus Post-CTS ($+0{,}025/+0{,}005\text{ ns}$), sạch $0$ DRC / $0$ Antenna / $0$ Connectivity / $0$ \texttt{max\_cap} / $0$ \texttt{max\_transition} ($\le 0{,}280\text{ ns}$).
+  \item \textbf{Tương thích chính xác với tốc độ truyền UART công nghiệp:} Tần số $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$) cho hệ số chia baudrate chuẩn $115200\text{ bps}$ rất sát (\texttt{PR\_UART\_\allowbreak CLKS\_PER\_BIT} $= \lfloor 10^8 / 115200 + 0{,}5 \rfloor = 868$ chu kỳ/bit, tức bit-time $8.680\text{ ns}$, tốc độ thực $10^8/868 = 115.207{,}37\text{ bps}$, sai số $+0{,}0064\%$), bảo đảm độ tin cậy khi chạy Secure UART Bootloader ở Post-PnR GLS.
 \end{enumerate}
 
 \section{Thiết kế Thực nghiệm Đánh đổi Area--Power gồm 7 Kịch bản ở 100 MHz}
+\label{sec:area_power_sweep}
 
-Thay vì dừng ở một mức đặt linh kiện đơn lẻ, nhóm \textbf{giữ cố định tần số mục tiêu $100\text{ MHz}$ ($T = 10{,}0\text{ ns}$)} và quét liên tục \textbf{6 mức mật độ Floorplan không ICG} (\texttt{Target Util} bằng $0{,}50$, $0{,}55$, $0{,}60$, $0{,}70$, $0{,}78$ và $0{,}85$) để khảo sát quy luật biến thiên giữa diện tích Die, chiều dài dây nối, timing và công suất, kết hợp \textbf{kịch bản thứ 7 áp dụng ICG Clock Gating tại \texttt{Target Util} $= 0{,}65$} (\texttt{FP6}, kèm Post-Route ECO). Cả 7 kịch bản đều chạy trọn vẹn dòng chảy Innovus 2-Corner OCV+CPPR và trích xuất trực tiếp từ các báo cáo tổng hợp thiết kế, timing Setup/Hold, công suất và kiểm tra DRC sau định tuyến.
+Thay vì dừng ở một mức đặt linh kiện đơn lẻ, nhóm giữ cố định tần số mục tiêu $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$) và quét liên tục 6 mức mật độ Floorplan không ICG gồm bản nền tham chiếu Base55 (\texttt{Target Util} $= 0{,}55$) cùng 5 kịch bản FP1--FP5 ($0{,}50$, $0{,}60$, $0{,}70$, $0{,}78$ và $0{,}85$) để khảo sát quy luật biến thiên giữa diện tích Die, chiều dài dây nối, timing và công suất, kết hợp kịch bản Floorplan thứ 6 áp dụng ICG Clock Gating tại \texttt{Target Util} $= 0{,}65$ hoàn thiện qua vòng Post-Route ECO4 (tag chốt \texttt{FP6\_icg\_eco4}). Cả 7 kịch bản đều chạy trọn vẹn dòng chảy Innovus 2-Corner OCV+CPPR và trích xuất trực tiếp từ các báo cáo tổng hợp thiết kế, timing Setup/Hold, công suất và kiểm tra DRC sau định tuyến (Bảng~\ref{tab:area_power_7pts}).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Đánh đổi PPA Area--Power gồm 7 kịch bản ở cố định $100\text{ MHz}$ (Innovus 21.19, GPDK 45nm, Post-Route 2-Corner OCV+CPPR).}
+\caption{Đánh đổi PPA Area--Power trên 7 kịch bản mật độ tại $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$)}
 \label{tab:area_power_7pts}
-\setlength{\tabcolsep}{3.5pt}
-\renewcommand{\arraystretch}{1.24}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{|l|c|r|c|r|c|c|c|r|c|l|}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{|l|c|r|r|r|c|c|r|c|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{uitlight}
-\textbf{Kịch bản} & \textbf{Util} & \textbf{Die ($\mu\text{m}^2$)} & \textbf{Core D.\#2} & \textbf{Wire ($\mu\text{m}$)} & \textbf{Setup WNS/TNS} & \textbf{Hold WNS} & \textbf{Skew} & \textbf{Power (mW)} & \textbf{DRC} & \textbf{Đánh giá (Innovus)} \\
+\textbf{Kịch bản} & \textbf{Util} & \makecell{\textbf{Die}\\\textbf{($\mu\text{m}^2$)}} & \makecell{\textbf{Core}\\\textbf{D.\#2}} & \makecell{\textbf{Wire}\\\textbf{($\mu\text{m}$)}} & \makecell{\textbf{Setup WNS/TNS}\\\textbf{(ns)}} & \makecell{\textbf{Hold}\\\textbf{(ns)}} & \makecell{\textbf{Power}\\\textbf{(mW)}} & \textbf{DRC} & \textbf{Trạng thái (Innovus)} \\
 \hline
-FP1 (Base) & 0,50 & 189.214,3 & 56,19\% & 535.005 & $-0{,}982 / -1{,}897$ & $+0{,}174$ & 0,109 & 3,2260 & 2/0/0 & PARTIAL ($\sim 91{,}1\text{ MHz}$) \\
-Base55 (Ref) & 0,55 & 173.208,0 & 62,25\% & 552.093 & $-0{,}441 / -1{,}210$ & $+0{,}186$ & 0,120 & 3,2675 & 0/0/0 & PARTIAL ($\sim 95{,}8\text{ MHz}$) \\
-FP2 (Base) & 0,60 & 159.752,0 & 67,77\% & 549.480 & $-0{,}016 / -0{,}016$ & $+0{,}155$ & 0,103 & 3,2339 & 0/0/0 & \textbf{Sweet Spot} ($\sim 99{,}8\text{ MHz}$) \\
-FP3 (Base) & 0,70 & 138.614,7 & 78,77\% & 537.808 & $-0{,}044 / -0{,}081$ & $+0{,}145$ & 0,108 & 3,2168 & 0/0/0 & \textbf{Sweet Spot} ($-20\%$ Die) \\
+FP1 (Base) & 0,50 & 189.214,3 & 56,19\% & 535.005 & $-0{,}982 / -1{,}897$ & $+0{,}174$ & 3,2260 & 2/0/0 & PARTIAL (2 path, 2 Via6) \\
+Base55 (Ref) & 0,55 & 173.208,0 & 62,25\% & 552.093 & $-0{,}441 / -1{,}210$ & $+0{,}186$ & 3,2675 & 0/0/0 & PARTIAL (7 path) \\
+FP2 (Base) & 0,60 & 159.752,0 & 67,77\% & 549.480 & $-0{,}016 / -0{,}016$ & $+0{,}155$ & 3,2339 & 0/0/0 & NEAR-MET (1 path) \\
+FP3 (Base) & 0,70 & 138.614,7 & 78,77\% & 537.808 & $-0{,}044 / -0{,}081$ & $+0{,}145$ & 3,2168 & 0/0/0 & NEAR-MET (2 path, $-20\%$ Die) \\
 \rowcolor{failred!8}
-FP4 (Base) & 0,78 & 125.530,8 & \textbf{90,88\%} & \textbf{737.155} & $\mathbf{-9{,}708 / -542{,}1}$ & $\mathbf{-0{,}610}$ & \textbf{0,800} & \textbf{3,5769} & 1/0/0 & \textcolor{failred}{\textbf{FAIL (Density Wall)}} \\
+FP4 (Base) & 0,78 & 125.530,8 & 90,88\% & 737.155 & $-9{,}708 / -542{,}051$ & $-0{,}610$ & 3,5769 & 1/0/0 & \textcolor{failred}{\textbf{FAIL (Density Wall)}} \\
 \rowcolor{failred!8}
-FP5 (Base) & 0,85 & 116.051,4 & \textbf{91,56\%} & 710.623 & $\mathbf{-24{,}71 / -8.278}$ & $\mathbf{-0{,}091}$ & \textbf{1,188} & \textbf{3,5406} & 0/0/0 & \textcolor{failred}{\textbf{FAIL (Collapse)}} \\
+FP5 (Base) & 0,85 & 116.051,4 & 91,56\% & 710.623 & $-24{,}708 / -8.278{,}2$ & $-0{,}091$ & 3,5406 & 0/0/0 & \textcolor{failred}{\textbf{FAIL (Collapse)}} \\
 \rowcolor{passgreen!12}
-\textbf{FP6 (ICG*)} & \textbf{0,65} & \textbf{135.382,4} & \textbf{73,40\%} & \textbf{461.309} & $\mathbf{+0{,}034 / 0{,}000}$ & $\mathbf{+0{,}142}$ & \textbf{0,119} & \textbf{1,6679} & \textbf{0/0/0} & \textcolor{passgreen}{\textbf{MET (Innovus)}} (0 MaxCap, 42 tran) \\
+\textbf{FP6 (\texttt{eco4}*)} & 0,65 & 135.382,4 & 73,42\% & 461.258 & $+0{,}032 / 0{,}000$ & $+0{,}142$ & 1,6688 & 0/0/0 & \textcolor{passgreen}{\textbf{MET (0 MaxCap, 0 MaxTran)}} \\
 \hline
-\end{tabular}%
-}
+\end{tabularx}
 \vspace{2pt}
-\par\raggedright\scriptsize\textit{Ghi chú:} Đơn vị Timing và Skew tính bằng $\text{ns}$; cột \textbf{Core D.\#2} là \texttt{\% Core Density \#2 (Subtracting Physical Cells)} từ báo cáo tổng hợp thiết kế Innovus (StdCells hoạt động + $2$ Macro chia Core Area; tại \texttt{FP6} bằng $73{,}40\%$, tương đương \texttt{Placement Row Density} $= 74{,}08\%$ trên hàng stdcell khả dụng ở Bảng~\ref{tab:fp6_stage_progression}); cột DRC ghi theo bộ ba \texttt{DRC / Antenna / Connectivity}. Global GCell Overflow bằng $0{,}00\%$ ở cả 7 điểm nhờ GPDK45 có 11 lớp kim loại, song dây tầng cao \texttt{Metal6..Metal11} phình gấp $8\times$ (từ $27{,}6\text{ mm}$ ở FP1 lên $221{,}7\text{ mm}$ ở FP5). (*) FP6 là bản Post-ECO (\texttt{eco\_fp6\_golden.tcl}); đối chiếu STA độc lập Tempus 23.14 trình bày tại Bảng~\ref{tab:tempus_mmmc}.
+\par\raggedright\scriptsize\textbf{Ghi chú:} Cột Core D.\#2 là \texttt{\% Core Density \#2 (Subtracting Physical Cells)} từ \texttt{design\_summary.rpt} (tại \texttt{FP6\_icg\_eco4} bằng chính xác $73{,}424\%$, tương đương \texttt{Placement Row Density} $= 74{,}116\%$ ở Bảng~\ref{tab:fp6_stage_progression}); cột DRC ghi theo bộ ba \texttt{DRC / Antenna / Connectivity}. Độ lệch pha Clock Skew góc Slow lần lượt cho 7 kịch bản là $0{,}109;\ 0{,}120;\ 0{,}103;\ 0{,}108;\ 0{,}800;\ 1{,}188;\ 0{,}119\text{ ns}$. Global GCell Overflow bằng $0{,}00\%$ ở cả 7 điểm nhờ GPDK45 có 11 lớp kim loại, song dây tầng cao \texttt{Metal6..Metal11} phình gấp $8\times$ (từ $27{,}6\text{ mm}$ ở FP1 lên $221{,}7\text{ mm}$ ở FP5). (*) Hàng cuối là cấu hình chốt \texttt{FP6\_icg\_eco4} (diện tích Die $135.382{,}41\ \mu\text{m}^2$, Wirelength $461.258{,}14\ \mu\text{m}$, Power $1{,}66884498\text{ mW}$); tiến trình 4 bước ECO xem Bảng~\ref{tab:eco_progression} và STA độc lập Tempus 23.14 xem Bảng~\ref{tab:tempus_mmmc}.
 \end{table}
 
 \section{Phân tích Vật lý Ba Vùng Đánh đổi PPA}
 
-Hình~\ref{fig:area_power_curve}, Hình~\ref{fig:density_wall_wire} và Hình~\ref{fig:fp4_density_wall} (đối chiếu cùng Hình~\ref{fig:fp6_routing_hero} ở Chương~4) trực quan hóa trực tiếp số liệu đo từ Bảng~\ref{tab:area_power_7pts}, thể hiện rõ ba quy luật vật lý đặc trưng trong thiết kế ASIC:
+Hình~\ref{fig:area_power_curve}, Hình~\ref{fig:density_wall_wire} và Hình~\ref{fig:fp4_density_wall} (đối chiếu cùng Hình~\ref{fig:fp6_routing_hero} ở Chương~\ref{ch:syn_pnr}) trực quan hóa trực tiếp số liệu đo từ Bảng~\ref{tab:area_power_7pts}, thể hiện rõ ba quy luật vật lý đặc trưng trong thiết kế ASIC:
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}
 \begin{axis}[
@@ -81,9 +82,9 @@ Hình~\ref{fig:area_power_curve}, Hình~\ref{fig:density_wall_wire} và Hình~\r
   \addlegendentry{{Baseline (không ICG, Util 50\%--85\%)}}
 
   \addplot[only marks, color=passgreen!85!black, mark=star, mark size=5.5pt, very thick] coordinates {
-    (135.382, 1.6679)
+    (135.382, 1.6688)
   };
-  \addlegendentry{{FP6 ICG 65\% Post-ECO (1,6679 mW, +0,034 ns, 0 DRC)}}
+  \addlegendentry{{FP6\_icg\_eco4 (1,6688 mW, +0,032 ns, 0 DRC, 0 MaxTran)}}
 
   \node[font=\scriptsize, above] at (axis cs:189.2,3.26) {FP1 (50\%)};
   \node[font=\scriptsize, above] at (axis cs:173.2,3.30) {Base55};
@@ -91,20 +92,20 @@ Hình~\ref{fig:area_power_curve}, Hình~\ref{fig:density_wall_wire} và Hình~\r
   \node[font=\scriptsize, below] at (axis cs:138.6,3.18) {FP3 (70\%)};
   \node[font=\scriptsize\bfseries, text=failred, above] at (axis cs:125.5,3.60) {FP4 (78\%)};
   \node[font=\scriptsize\bfseries, text=failred, below] at (axis cs:116.1,3.50) {FP5 (85\%)};
-  \node[font=\scriptsize\bfseries, text=passgreen!80!black, left] at (axis cs:138.5,1.67) {FP6 ICG (-49,0\% Power, -21,8\% Die)};
+  \node[font=\scriptsize\bfseries, text=passgreen!80!black, left] at (axis cs:138.5,1.67) {FP6\_icg\_eco4 (-48,9\% Power, -21,8\% Die)};
 
   \node[font=\footnotesize\bfseries, text=passgreen!70!black] at (axis cs:149.5,2.55) {Sweet Spot (60--70\%)};
   \node[font=\footnotesize\bfseries, text=failred] at (axis cs:119.0,2.55) {Density Wall};
   \node[font=\scriptsize, text=failred] at (axis cs:119.0,2.35) {($>90\%$ mật độ)};
 \end{axis}
 \end{tikzpicture}
-\caption{Đường cong đánh đổi Area--Power ở cố định $100\text{ MHz}$ trên 7 điểm mật độ (Innovus 21.19, GPDK 45nm).}
+\caption{Đường cong đánh đổi Area--Power theo 7 điểm mật độ tại $100\text{ MHz}$}
 \label{fig:area_power_curve}
 \end{figure}
 
-\paragraph{1. Vùng tối ưu \textit{Sweet Spot} không ICG (\texttt{FP2 60\%} -- \texttt{FP3 70\%}, \texttt{Core Density \#2} $67{,}8\%\text{--}78{,}8\%$):} Quan sát trực tiếp trên đường đặc tính Area--Power (Hình~\ref{fig:area_power_curve}), khi thu nhỏ Die từ $189.214\ \mu\text{m}^2$ (\texttt{FP1 50\%}) xuống $138.615\ \mu\text{m}^2$ (\texttt{FP3 70\%}, giảm $26{,}7\%$ diện tích), quãng đường kết nối giữa \texttt{CPU0/CPU1}, \texttt{soc\_bus} và $2$ SRAM macro rút ngắn giúp \textbf{Setup WNS cải thiện từ $-0{,}982\text{ ns}$ và $-0{,}441\text{ ns}$ (\texttt{Base55}) về sát $0$ tại $-0{,}016\text{ ns}$ (\texttt{FP2}, 1 path) và $-0{,}044\text{ ns}$ (\texttt{FP3}, 2 paths)}, Hold dương an toàn ($+0{,}155 / +0{,}145\text{ ns}$), sạch \textbf{$0$ DRC} và công suất đạt đáy vùng Baseline tại $3{,}2168\text{ mW}$.
+\paragraph{1. Vùng tối ưu Sweet Spot không ICG (\texttt{FP2}--\texttt{FP3}, mật độ $67{,}8\%\text{--}78{,}8\%$):} Quan sát trực tiếp trên đường đặc tính Area--Power (Hình~\ref{fig:area_power_curve}), khi thu nhỏ Die từ $189.214{,}3\ \mu\text{m}^2$ (\texttt{FP1 50\%}) xuống $138.614{,}7\ \mu\text{m}^2$ (\texttt{FP3 70\%}, giảm $26{,}7\%$ diện tích), quãng đường kết nối giữa \texttt{CPU0/CPU1}, \texttt{soc\_bus} và $2$ SRAM macro rút ngắn giúp Setup WNS cải thiện từ $-0{,}982\text{ ns}$ và $-0{,}441\text{ ns}$ (\texttt{Base55}) về sát $0$ tại $-0{,}016\text{ ns}$ (\texttt{FP2}, $1$ path) và $-0{,}044\text{ ns}$ (\texttt{FP3}, $2$ paths), Hold dương an toàn ($+0{,}155 / +0{,}145\text{ ns}$), sạch $0$ DRC và công suất đạt đáy vùng Baseline tại $3{,}2168\text{ mW}$.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}
 \begin{axis}[
@@ -121,144 +122,231 @@ Hình~\ref{fig:area_power_curve}, Hình~\ref{fig:density_wall_wire} và Hình~\r
   tick label style={font=\small}
 ]
   \addplot[color=black!85, very thick, mark=square*, mark size=2.5pt] coordinates {
-    (50, 535.0)
-    (55, 552.1)
-    (60, 549.5)
-    (70, 537.8)
-    (78, 737.2)
-    (85, 710.6)
+    (50, 535.005)
+    (55, 552.093)
+    (60, 549.480)
+    (70, 537.808)
+    (78, 737.155)
+    (85, 710.623)
   };
   \addlegendentry{Baseline Wirelength (mm)}
 
   \addplot[only marks, color=passgreen!85!black, mark=star, mark size=5.5pt, very thick] coordinates {
-    (65, 461.3)
+    (65, 461.258)
   };
-  \addlegendentry{{FP6 ICG 65\% (461,3 mm, ngắn nhất)}}
+  \addlegendentry{{FP6\_icg\_eco4 (461,258 mm, ngắn nhất)}}
 
   \draw[dashed, failred, thick] (axis cs:74,420) -- (axis cs:74,790);
   \node[font=\scriptsize\bfseries, text=failred, right] at (axis cs:74.5,640) {Ngưỡng bão hòa};
   \node[font=\scriptsize, text=failred, right] at (axis cs:74.5,610) {Wire $+37{,}1\%$, Skew $7\text{--}11\times$};
-  \node[font=\scriptsize, text=failred, right] at (axis cs:74.5,580) {Setup sập $-9{,}7 \to -24{,}7\text{ ns}$};
+  \node[font=\scriptsize, text=failred, right] at (axis cs:74.5,580) {Setup sập $-9{,}708 \to -24{,}708\text{ ns}$};
 \end{axis}
 \end{tikzpicture}
-\caption{Hiện tượng bùng nổ chiều dài dây khi mật độ Floorplan vượt bức tường $78\text{--}85\%$ (\texttt{Core Density \#2} $>90\%$).}
+\caption{Biến thiên tổng chiều dài dây theo mật độ mục tiêu Floorplan}
 \label{fig:density_wall_wire}
 \end{figure}
 
-\paragraph{2. Bức tường mật độ -- \textit{Density Wall} (\texttt{FP4 78\%} và \texttt{FP5 85\%}, \texttt{Core Density \#2} $90{,}9\%\text{--}91{,}6\%$):} Do $2$ Hard Macro SRAM ($16.000\ \mu\text{m}^2$) cùng Halo $8\ \mu\text{m}$ chiếm không gian cố định, việc ép \texttt{Target Util} $\ge 78\%$ đẩy mật độ logic vượt ngưỡng bão hòa $90\%$ (Hình~\ref{fig:density_wall_wire} và Hình~\ref{fig:fp4_density_wall}). Bộ định tuyến buộc phải đẩy dây leo lên \texttt{Metal6}--\texttt{Metal10} đi vòng làm \textbf{Wirelength nổ $+37{,}1\%$} ($537{,}8 \to 737{,}2\text{ mm}$), \textbf{Switching Power tăng ngược $+29{,}9\%$} ($1{,}0097 \to 1{,}3113\text{ mW}$), \textbf{Clock Skew vỡ lên $0{,}800\text{--}1{,}188\text{ ns}$}, kéo sập cả Setup ($-9{,}708\text{ ns} \to -24{,}708\text{ ns}$, $\text{TNS}=-8.278\text{ ns}$) lẫn Hold ($-0{,}610\text{ ns}$).
+\paragraph{2. Bức tường mật độ -- Density Wall (\texttt{FP4}--\texttt{FP5}, mật độ $90{,}9\%\text{--}91{,}6\%$):} Do $2$ Hard Macro SRAM ($16.000\ \mu\text{m}^2$) cùng Halo $8\ \mu\text{m}$ chiếm không gian cố định, việc ép \texttt{Target Util} $\ge 78\%$ đẩy mật độ logic vượt ngưỡng bão hòa $90\%$ (Hình~\ref{fig:density_wall_wire} và Hình~\ref{fig:fp4_density_wall}). Bộ định tuyến buộc phải đẩy dây leo lên \texttt{Metal6}--\texttt{Metal10} đi vòng làm Wirelength nổ $+37{,}1\%$ ($537{,}808 \to 737{,}155\text{ mm}$), Switching Power tăng ngược $+29{,}9\%$ ($1{,}0097 \to 1{,}3113\text{ mW}$), Clock Skew vỡ lên $0{,}800\text{--}1{,}188\text{ ns}$, kéo sập cả Setup ($-9{,}708\text{ ns} \to -24{,}708\text{ ns}$, $\text{TNS}=-8.278{,}2\text{ ns}$) lẫn Hold ($-0{,}610\text{ ns}$).
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.86\linewidth]{fp4_density_wall.png}
-\caption{Bố cục định tuyến vùng bão hòa \textit{Density Wall} tại cấu hình \texttt{FP4\_u78} trên Innovus.}
+\caption{Bố cục định tuyến tại vùng bão hòa mật độ của cấu hình FP4}
 \label{fig:fp4_density_wall}
 \end{figure}
 
-\paragraph{3. Điểm tối ưu toàn cục -- \texttt{FP6 (ICG 65\%, Post-ECO)}:} Nhờ giảm $9{,}53\%$ diện tích cell từ Genus và khóa xung $94{,}26\%$ flip-flop, tại \texttt{Target Util} $= 65\%$ (\texttt{Core Density \#2} $= 73{,}40\%$, tương ứng \texttt{Placement Row Density} $= 74{,}08\%$), thiết kế đạt đồng thời \textbf{Die nhỏ gọn $135.382{,}4\ \mu\text{m}^2$ ($-21{,}8\%$ so với Base55)}, \textbf{Wirelength ngắn nhất $461{,}3\text{ mm}$ ($-16{,}4\%$)}, đóng sạch trên Innovus 2-Corner \textbf{Setup $+0{,}034\text{ ns}$ ($0$ path lỗi)}, \textbf{Hold $+0{,}142\text{ ns}$ ($0$ path lỗi)}, \textbf{$0$ DRC / $0$ Antenna / $0$ Connectivity / $0$ MaxCap} và cắt giảm gần một nửa tổng công suất xuống \textbf{$1{,}6679\text{ mW}$ ($-49{,}0\%$ so với \texttt{Base55} $3{,}2675\text{ mW}$)}. Đối chiếu trực tiếp Hình~\ref{fig:fp4_density_wall} (vùng bão hòa \texttt{FP4\_u78}) với bố cục định tuyến Sign-off của \texttt{FP6\_icg\_u65} tại Hình~\ref{fig:fp6_routing_hero} (Chương~4) cho thấy toàn bộ dây tín hiệu được kéo gọn trở lại các lớp thấp và trung (\texttt{Metal1}--\texttt{Metal6}), chấm dứt hoàn toàn tình trạng leo dây lên các lớp nguồn tầng cao.
+\paragraph{3. Điểm tối ưu toàn cục -- \texttt{FP6\_icg\_eco4} (ICG 65\%, Post-ECO4):} Nhờ giảm $9{,}53\%$ diện tích cell từ Genus và khóa xung $94{,}26\%$ flip-flop, tại \texttt{Target Util} $= 65\%$ (\texttt{Core Density \#2} $= 73{,}424\%$, tương ứng \texttt{Placement Row Density} $= 74{,}116\%$), bản chốt \texttt{FP6\_icg\_eco4} đạt đồng thời Die nhỏ gọn $135.382{,}41\ \mu\text{m}^2$ ($-21{,}8\%$ so với Base55), Wirelength ngắn nhất $461.258{,}14\ \mu\text{m}$ ($-16{,}45\%$ so với Base55 và ngắn hơn $51{,}1\ \mu\text{m}$ so với \texttt{FP6\_icg\_u65}), đóng sạch trên Innovus 2-Corner Setup $+0{,}032\text{ ns}$ ($0$ path lỗi), Hold $+0{,}142\text{ ns}$ ($0$ path lỗi), $0$ DRC / $0$ Antenna / $0$ Connectivity / $0$ \texttt{max\_cap} / $0$ \texttt{max\_transition} ($\le 0{,}280\text{ ns}$), và cắt giảm gần một nửa tổng công suất xuống $1{,}6688\text{ mW}$ ($-48{,}9\%$ so với Base55 $3{,}2675\text{ mW}$). Đối chiếu trực tiếp Hình~\ref{fig:fp4_density_wall} (vùng bão hòa FP4) với bố cục định tuyến của FP6 tại Hình~\ref{fig:fp6_routing_hero} (Chương~\ref{ch:syn_pnr}) cho thấy toàn bộ dây tín hiệu được kéo gọn trở lại các lớp thấp và trung (\texttt{Metal1}--\texttt{Metal6}), chấm dứt hoàn toàn tình trạng leo dây lên các lớp nguồn tầng cao.
 
-\section{Kiểm định STA Độc lập trên Cadence Tempus 23.14 (2-View MMMC)}
-Kịch bản \texttt{scripts/run\_tempus\_soc.tcl} nạp định nghĩa 2-View MMMC bằng lệnh \texttt{read\_view\_definition} (\texttt{scripts/soc.view}), đọc netlist sạch không filler \texttt{soc\_top\_pnr\_lec.v} ($0$ cảnh báo \texttt{FILL*}), nạp SPEF kèm tụ xuyên nhiễu SI ($123.248$ coupling caps cho FP6 và $144.028$ cho Base55) trên cả hai góc \texttt{rc\_worst} và \texttt{rc\_best}, bật \texttt{set\_propagated\_clock}, \texttt{onChipVariation + cppr both}, \texttt{aae -siAware true} rồi chạy \texttt{update\_timing -full}.
+\section{Kỹ thuật Post-Route ECO4 Khử Hoàn Toàn Vi Phạm \texttt{max\_transition}}
+\label{sec:eco_methodology}
 
-\begin{table}[H]
+Sau vòng ECO1 (\texttt{eco\_fp6\_golden.tcl}, tag \texttt{FP6\_icg\_u65}), thiết kế đã đóng sạch Setup ($+0{,}034\text{ ns}$), Hold ($+0{,}142\text{ ns}$), $0$ DRC và $0$ \texttt{max\_cap}, nhưng vẫn còn tồn đọng $42$ net datapath ($84$ chân) vượt ngưỡng \texttt{max\_transition} $0{,}280\text{ ns}$ ở góc Slow ($0{,}9\text{ V}/125^\circ\text{C}$, xấu nhất $0{,}781\text{ ns}$). Để đưa toàn bộ $10/10$ tiêu chí Sign-off về trạng thái \texttt{PASSED} tuyệt đối mà không đánh đổi Setup margin vốn chỉ còn $+0{,}034\text{ ns}$, nhóm tiến hành giải phẫu vật lý nguyên nhân gốc rễ từ thư viện \texttt{.lib}, thực nghiệm đối chứng qua $4$ thế hệ ECO (\texttt{ECO1} $\to$ \texttt{ECO2} $\to$ \texttt{ECO3} $\to$ \texttt{ECO4}) và phát triển thuật toán định vị theo slot filler kết hợp dồn 1D cùng hàng (\texttt{scripts/eco\_fp6\_eco4.tcl}).
+
+\subsection{Giải phẫu Nguyên nhân Gốc rễ trong \texttt{slow\_vdd1v0\_basiccells.lib} và Thất bại của ECO2--ECO3}
+\begin{enumerate}[leftmargin=1.15cm, itemsep=2.5pt]
+  \item \textbf{Đặc tính yếu kéo xuống của tầng 4-NMOS nối tiếp trong GPDK45:} Kiểm tra toàn bộ $42/42$ ($100\%$) net vi phạm trong \texttt{FP6\_icg\_u65/signoff/signoff\_setup.tran.gz} cho thấy tất cả đều là vi phạm \emph{sườn xuống} (falling transition, $0{,}284\text{--}0{,}781\text{ ns}$) trên các net $2$-pin nằm trong nón đa hợp đọc RegFile $32\times 32$ của \texttt{u\_cpu0} và \texttt{u\_cpu1}, được lái hoàn toàn bởi $26$ cổng \texttt{NAND4*} (\texttt{XL}: $6$, \texttt{X1}: $12$, \texttt{X2}: $5$, \texttt{X4}: $2$, \texttt{X6}: $1$) và $16$ cổng \texttt{AOI22*} (\texttt{XL}: $9$, \texttt{X1}: $7$). Trong đó $35/42$ net đã nối sẵn tới $1$ buffer \texttt{BUFX2}/\texttt{BUFX3} nhưng đặt cách xa driver, còn $7/42$ là nhánh tầng trên \texttt{AOI22* $\to$ NAND4*}. Trích trực tiếp bảng tra NLDM từ tệp \texttt{slow\_vdd1v0\_basiccells.lib} ($0{,}9\text{ V}, 125^\circ\text{C}$, \texttt{index\_1 = "0.008, 0.28"}~ns):
+    \begin{itemize}[leftmargin=0.8cm, itemsep=1.5pt]
+      \item \texttt{NAND4XL} ($C_{\text{in}} = 0{,}208\text{--}0{,}210\text{ fF}$): \texttt{fall\_transition} (\texttt{index\_2 = "0.01, 0.2"}~pF) đạt \textbf{$2{,}125\text{ ns}$} tại $10\text{ fF}$ và \textbf{$39{,}864\text{ ns}$} tại $200\text{ fF}$ (độ dốc suy ra $(39{,}864 - 2{,}125)/(200 - 10) = 0{,}19863\text{ ns/fF}$).
+      \item \texttt{NAND4X1} ($C_{\text{in}} = 0{,}385\text{--}0{,}390\text{ fF}$): \texttt{fall\_transition} đạt $1{,}189\text{ ns}$ tại $10\text{ fF}$ và $26{,}650\text{ ns}$ tại $250\text{ fF}$.
+      \item \texttt{AOI22XL} ($C_{\text{in}} = 0{,}205\text{--}0{,}210\text{ fF}$): \texttt{fall\_transition} đạt $1{,}064\text{ ns}$ tại $10\text{ fF}$ và $19{,}480\text{ ns}$ tại $200\text{ fF}$.
+      \item Đối chiếu với \texttt{BUFX2} ($C_{\text{in}} = 0{,}208\text{ fF}$): \texttt{fall\_transition} chỉ là \textbf{$0{,}141\text{ ns}$} tại $10\text{ fF}$ và $3{,}753\text{ ns}$ tại $300\text{ fF}$.
+    \end{itemize}
+    Trên net xấu nhất \texttt{n\_7699} của \texttt{FP6\_icg\_u65} (\texttt{g222111 NAND4XL/Y} $\to$ \texttt{FE\_OFC5239\_\allowbreak n\_7699 BUFX2/A}, cự ly $15{,}42\ \mu\text{m}$), điện dung dây SPEF đo được là $3{,}02606\text{ fF}$ so với điện dung chân nhận $0{,}20824\text{ fF}$ ($C_{\text{wire}}$ chiếm tới $93{,}6\%$ tổng tải), dẫn trực tiếp tới sườn xuống $0{,}781\text{ ns}$.
+  \item \textbf{Lý do \texttt{FP6\_icg\_eco2} thất bại (phản tác dụng phóng cỡ cổng):} Phóng cỡ trực tiếp \texttt{NAND4XL} lên \texttt{NAND4X4} ($C_{\text{in}} = 1{,}560\text{--}1{,}573\text{ fF}$, tăng $7{,}5\times$) hoặc \texttt{NAND4X8} ($C_{\text{in}} = 2{,}863\text{--}2{,}883\text{ fF}$, tăng $13{,}7\times$) kèm khởi tạo lại latency lập tức tạo hiệu ứng dây chuyền đẩy tầng \texttt{AOI22XL} phía trước vào quá tải điện dung. Kết quả làm lỗi \texttt{max\_transition} bùng phát từ $42$ lên $304$ net ($1.338$ chân, xấu nhất $-0{,}786\text{ ns}$), Setup sập xuống $-0{,}574\text{ ns}$ ($9$ đường), dây phình lên $517{,}97\text{ mm}$ và công suất tăng lên $1{,}7699\text{ mW}$.
+  \item \textbf{Lý do \texttt{FP6\_icg\_eco3} thất bại (hiện tượng đẩy văng của \texttt{ecoPlace}):} Kịch bản ECO3 đặt \texttt{BUFX2} chồng tại tọa độ driver \texttt{(dx, dy)} rồi giao cho \texttt{ecoPlace -useSpareCells false} hợp thức hóa vị trí. Do vùng RegFile đạt mật độ cục bộ $95\text{--}100\%$, \texttt{ecoPlace} coi các cell không thuộc tập ECO là vật cản cố định và đẩy văng (ejection) buffer ra các ô trống cách xa $23\text{--}29\ \mu\text{m}$: net \texttt{n\_7673} bị văng từ $10{,}55\ \mu\text{m}$ lên $23{,}35\ \mu\text{m}$ ($C_{\text{wire}}$ tăng $2{,}752 \to 5{,}355\text{ fF}$, sườn xấu đi $0{,}726 \to 1{,}267\text{ ns}$), còn \texttt{n\_7699} văng từ $15{,}42\ \mu\text{m}$ lên $28{,}76\ \mu\text{m}$ ($4{,}551\text{ fF}$, $1{,}084\text{ ns}$), khiến số net vi phạm tăng lên $50$ net ($100$ chân).
+\end{enumerate}
+
+\subsection{Thuật toán ECO4 theo Slot Filler kết hợp Dồn 1D Cùng Hàng (\texttt{FP6\_icg\_eco4})}
+Kịch bản \texttt{scripts/eco\_fp6\_eco4.tcl} xuất phát từ checkpoint \texttt{FP6\_icg\_u65} và giải quyết triệt để nút thắt của cả ECO2 lẫn ECO3 bằng 3 cơ chế vật lý:
+\begin{enumerate}[leftmargin=1.15cm, itemsep=2pt]
+  \item \textbf{Tuân thủ ràng buộc LEF \texttt{CoreSiteDouble} của GPDK45:} Trong thư viện \texttt{gsclib045\_\allowbreak macro.lef}, \texttt{BUFX2} (rộng $1{,}0\ \mu\text{m} = 5$ site) là buffer duy nhất gắn thuộc tính \texttt{SITE CoreSite\allowbreak Double}, chỉ được phép đặt trên các hàng hướng \texttt{R0} ($98/197$ hàng, chu kỳ dọc $3{,}42\ \mu\text{m}$). Bộ lọc ECO4 chỉ chấp nhận các hàng \texttt{CoreSiteDouble} (\texttt{R0}) cho \texttt{BUFX2} và bảo toàn nguyên hướng xoay (\texttt{R0}/\texttt{MX}) cho các cell lân cận, loại bỏ hoàn toàn cảnh báo bật hàng \texttt{IMPFP-9997}.
+  \item \textbf{Tìm slot filler trực tiếp kết hợp dồn filler 1D cùng hàng (không gọi \texttt{ecoPlace}):} Ở vùng RegFile đặc kín, khoảng trống liền mạch $\ge 1{,}0\ \mu\text{m}$ thường nằm xa $3\text{--}20\ \mu\text{m}$, nhưng trên các hàng lân cận $dy = \pm 1$ vẫn có $3{,}4\text{--}6{,}6\ \mu\text{m}$ filler nhỏ (\texttt{FILL1/2/4}) nằm rải rác. Với từng driver đang vi phạm, thuật toán ưu tiên lấy trực tiếp khoảng trống filler liền kề $\ge 1{,}0\ \mu\text{m}$; nếu bị phân mảnh, thuật toán dịch chuyển cục bộ theo 1 chiều ngang trên đúng cùng một hàng (\texttt{max\_shift} $\le 1{,}0\text{--}1{,}6\ \mu\text{m}$, không bao giờ chạm macro, cell \texttt{FIXED}, \texttt{TLAT*}, \texttt{CLK*}, driver lỗi hay buffer ECO) để gom các mảnh filler tạo đúng khe $1{,}0\ \mu\text{m}$ sạch chồng lấn và đặt thẳng \texttt{BUFX2} bằng \texttt{placeInstance -placed}.
+  \item \textbf{Định tuyến ECO sạch và hội tụ đơn điệu:} Mỗi vòng lặp chỉ gọi \texttt{ecoRoute} ở chế độ thuần cục bộ (\texttt{-routeWithEco true}, \texttt{-routeWithTimingDriven false}, \texttt{-routeWithSiDriven false}) rồi kiểm tra \texttt{checkPlace}. Số net vi phạm hội tụ đơn điệu $42 \to 20 \to 5 \to 2 \to \mathbf{0}$ chỉ sau $4$ vòng chỉnh sửa ($0$ lỗi \texttt{checkPlace} ở mọi vòng). Bằng chứng đối chứng DEF + SPEF xác nhận: trên \texttt{n\_7699}, \texttt{FE\_OFC5239\_n\_7699} được kéo áp sát ngay cạnh \texttt{g222111} trên cùng hàng \texttt{R0} tại $(83{,}80;\ 40{,}66)\ \mu\text{m}$ ($0{,}975\ \mu\text{m}$ pin-to-pin), giảm $C_{\text{wire}}$ \textbf{$9{,}30\times$} ($0{,}00302606 \to 0{,}000325349\text{ pF}$); trên \texttt{n\_7673}, \texttt{FE\_PDC7813\_n\_7673} đặt sát $1$ hàng bên dưới tại $(62{,}00;\ 54{,}34)\ \mu\text{m}$ ($1{,}535\ \mu\text{m}$), giảm $C_{\text{wire}}$ \textbf{$8{,}17\times$} ($0{,}00275192 \to 0{,}000336819\text{ pF}$).
+\end{enumerate}
+
+Bảng~\ref{tab:eco_progression} đối chiếu đầy đủ 4 thế hệ ECO trên cùng thiết kế FP6 (100\% trích từ log Innovus Sign-off), và Hình~\ref{fig:fp6_eco4_signoff_logs} trích trực tiếp log đóng kín Sign-off trên máy chủ \texttt{vm1} của bản chốt \texttt{FP6\_icg\_eco4}.
+
+\begin{table}[htbp]
 \centering
-\caption{Đối chiếu kết quả STA và Công suất độc lập trên Cadence Tempus 23.14 (2-View MMMC + SI-Aware).}
-\label{tab:tempus_mmmc}
-\renewcommand{\arraystretch}{1.22}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{|l|l|c|c|c|}
+\caption{Đối chiếu thực nghiệm 4 thế hệ Post-Route ECO trên cấu hình FP6 tại $100\text{ MHz}$}
+\label{tab:eco_progression}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{|l|>{\raggedright\arraybackslash}X|c|c|c|r|r|c|}
 \hline
 \rowcolor{uitlight}
-\textbf{Thiết kế} & \textbf{Chế độ Tempus 2-View MMMC} & \textbf{Setup WNS / TNS} & \textbf{Hold WNS / THS} & \textbf{Power (\texttt{view\_setup})} \\
+\textbf{Thế hệ / Tag} & \textbf{Kỹ thuật ECO áp dụng} & \makecell{\textbf{Setup WNS}\\\textbf{(ns, fail)}} & \makecell{\textbf{Hold}\\\textbf{(ns)}} & \makecell{\textbf{\texttt{max\_tran}}\\\textbf{(net / worst)}} & \makecell{\textbf{Wire}\\\textbf{($\mu\text{m}$)}} & \makecell{\textbf{Power}\\\textbf{(mW)}} & \textbf{DRC/CP} \\
 \hline
-Base55 (55\%) & Nominal ($1{,}00 / 1{,}00$, SI-Aware) & $-1{,}279 / -2{,}877\text{ ns}$ (9) & $-0{,}007 / -0{,}026\text{ ns}$ (8) & $3{,}5604\text{ mW}$ \\
-Base55 (55\%) & Intra-Corner OCV ($\pm 5\%$, SI-Aware) & $-1{,}875 / -11{,}237\text{ ns}$ (24) & $-0{,}031 / -1{,}244\text{ ns}$ (120) & $3{,}5604\text{ mW}$ \\
-\rowcolor{passgreen!10}
-\textbf{FP6 ICG (65\%)} & \textbf{Nominal ($1{,}00 / 1{,}00$, SI-Aware)} & $\mathbf{-0{,}071 / -0{,}156\text{ ns}}$ (4) & $\mathbf{-0{,}016 / -0{,}125\text{ ns}}$ (38) & $\mathbf{0{,}8996\text{ mW}}$ ($-74{,}7\%$) \\
-FP6 ICG (65\%) & Intra-Corner OCV ($\pm 5\%$, SI-Aware) & $-0{,}606 / -4{,}160\text{ ns}$ (13) & $-0{,}043 / -3{,}124\text{ ns}$ (315) & $0{,}8996\text{ mW}$ ($-74{,}7\%$) \\
+ECO1 (\texttt{FP6\_icg\_u65}) & \texttt{optDesign -drv/-setup/-hold} + \texttt{ecoRoute} & $+0{,}034$ (0) & $+0{,}142$ & 42 ($0{,}781\text{ ns}$) & 461.309,2 & 1,6679 & 0 / 0 \\
+\rowcolor{failred!8}
+ECO2 (\texttt{FP6\_icg\_eco2}) & Phóng cỡ \texttt{NAND4} $\to$ \texttt{X4/X8} + reset latency & $-0{,}574$ (9) & $+0{,}015$ & 304 ($1{,}066\text{ ns}$) & 517.967,5 & 1,7699 & 0 / 0 \\
+\rowcolor{warnamber!10}
+ECO3 (\texttt{FP6\_icg\_eco3}) & Đặt \texttt{BUFX2} tại \texttt{(dx,dy)} + \texttt{ecoPlace} & $+0{,}034$ (0) & $+0{,}142$ & 50 ($1{,}267\text{ ns}$) & 462.439,8 & 1,6694 & 0 / 0 \\
+\rowcolor{passgreen!12}
+\textbf{ECO4 (\texttt{FP6\_icg\_eco4})} & \textbf{Slot filler \texttt{CoreSiteDouble} + dồn 1D (0 \texttt{ecoPlace})} & \textbf{$+0{,}032$ (0)} & \textbf{$+0{,}142$} & \textbf{0 ($\le 0{,}280\text{ ns}$)} & \textbf{461.258,1} & \textbf{1,6688} & \textbf{0 / 0} \\
 \hline
-\end{tabular}%
-}
+\end{tabularx}
+\vspace{2pt}
+\par\raggedright\scriptsize\textbf{Ghi chú:} Cột DRC/CP ghi số lỗi \texttt{verify\_drc} và \texttt{checkPlace}; cả 4 thế hệ đều đạt $0$ \texttt{max\_cap}, $0$ Antenna và $0$ Connectivity. Riêng \texttt{FP6\_icg\_eco4} đạt hội tụ $42 \to 20 \to 5 \to 2 \to 0$ net \texttt{max\_tran}, giảm chiều dài dây $-51{,}1\ \mu\text{m}$ so với ECO1 với mức tăng công suất chỉ $+0{,}0009\text{ mW}$ ($+0{,}05\%$) và thêm đúng $16$ cell hoạt động ($22.067 \to 22.083$).
 \end{table}
 
-\paragraph{Giải trình chênh lệch giữa Innovus Sign-off và Tempus 23.14 trên \texttt{FP6\_icg\_u65}:}
-\begin{enumerate}[leftmargin=1.0cm, itemsep=2.5pt]
-  \item \textbf{Chênh lệch Timing ($+0{,}034 \to -0{,}071\text{ ns}$ Setup; $+0{,}142 \to -0{,}016\text{ ns}$ Hold):} Đối chiếu từng cổng trên đường tới hạn Path~1 (\texttt{u\_cpu0\_reg\_memwb\_wbsel\_reg[0]/Q $\to$ u\_cpu0\_reg\_pc\_reg[31]/D}) cho thấy tổng trễ datapath của Tempus ($9{,}785\text{ ns}$) thực tế còn \emph{nhanh hơn} Innovus ($9{,}801\text{ ns}$) đúng $16\text{ ps}$. Độ lệch đến từ việc \textbf{CCOpt \texttt{update\_io\_latency}} trong Innovus đã bù \texttt{Source Insertion Delay} bất đối xứng theo mục tiêu $0{,}800\text{ ns}$ ($0{,}371\text{ ns}$ Launch vs $0{,}500\text{ ns}$ Capture ở Setup $\Rightarrow +129\text{ ps}$; $0{,}676\text{ ns}$ Launch vs $0{,}500\text{ ns}$ Capture ở Hold $\Rightarrow +176\text{ ps}$), trong khi Tempus nạp trực tiếp \texttt{soc\_syn\_icg.sdc} pre-CTS đối xứng $0{,}500\text{ ns}$ ở cả hai nhánh (đạt $F_{\max} \approx 99{,}3\text{ MHz}$ độc lập). Với Base55, chuyển sang 2-View MMMC đã loại bỏ hoàn toàn $\sim 300\text{ ps}$ lỗi Hold giả vốn xuất hiện nếu nạp trộn lẫn \texttt{-max slow} và \texttt{-min fast} vào chung một view.
-  \item \textbf{Chênh lệch Power ($1{,}6679\text{ mW}$ Innovus vs $0{,}8996\text{ mW}$ Tempus):} Báo cáo công suất của Innovus cưỡng bức \texttt{Sequential Element Activity = 0.20} trên mọi ngõ ra \texttt{Q} của flip-flop (không hạ hoạt độ tổ hợp hạ lưu dù $94{,}26\%$ flop có ICG $\Rightarrow$ \texttt{Combinational} $= 0{,}7590\text{ mW}$). Ngược lại, engine Voltus trong Tempus chạy \textbf{Activity Propagation} (\texttt{Sequential Element Activity: N.A.}) xuyên qua 161 cell ICG, hạ \texttt{Combinational} xuống $0{,}2090\text{ mW}$ (giảm $3{,}63\times$) trong khi \texttt{Clock Power} khớp sát ($0{,}2686$ vs $0{,}2465\text{ mW}$). Do đó con số \textbf{$1{,}6679\text{ mW}$} dùng trong bảng PPA là giá trị \textbf{bảo thủ an toàn (worst-case vectorless)}.
-\end{enumerate}
-
-\section{Phân tích Sụt áp Static IR-Drop, Ground Bounce và RLRP trên Cadence Voltus 23.14}
-Ở bộ kit học thuật GPDK 45nm, gói phân phối mặc định không đi kèm sẵn thư viện dòng điện Power-Grid View (\texttt{.cl}). Để hoàn thiện trọn vẹn mắt xích kiểm định lưới nguồn PDN (\textit{Power Integrity Sign-off}) cho bản tối ưu \texttt{FP6\_icg\_u65}, nhóm xây dựng kịch bản \textbf{\texttt{scripts/run\_voltus\_standalone.tcl}} vận hành trực tiếp trên \textbf{Cadence Voltus 23.14} theo quy trình 3 bước khép kín:
-\begin{enumerate}[leftmargin=1.2cm, itemsep=2pt]
-  \item \textbf{Tự sinh thư viện PGV \texttt{techonly.cl}:} Sử dụng lệnh \texttt{set\_pg\_library\_mode -celltype techonly} đọc trực tiếp tệp công nghệ ký sinh \texttt{gpdk045\_v\_6\_0/\allowbreak qrc/typical/\allowbreak qrcTechFile} và tệp hình học LEF của stdcell + SRAM macro, tạo thành công \textbf{169 Power-Grid Views} không lỗi.
-  \item \textbf{Mô hình hóa nguồn cấp áp tại 4 góc vòng nguồn Metal11:} Trích xuất tọa độ thực từ \texttt{soc\_top\_final.def}, đặt 4 điểm cấp áp lý tưởng trên \texttt{Metal11} tại đúng tâm 4 góc vòng nguồn \texttt{VDD} ($0{,}900\text{ V}$) và \texttt{VSS} ($0{,}000\text{ V}$), áp đặt ngưỡng kiểm định công nghiệp $5\%\ \text{VDD} = 45\text{ mV}$ ở góc Slow ($0{,}9\text{ V}, 125^\circ\text{C}$, hoạt độ $\alpha = 0{,}20$).
-  \item \textbf{Giải lưới điện trở PDN độ chính xác cao (\texttt{-accuracy hd}):} Voltus dựng mô hình mạng gồm \textbf{86.129 điện trở trên lưới VDD}, \textbf{83.035 điện trở trên lưới VSS} và \textbf{22.077 điểm hút dòng (Current Taps)}, kết thúc với \textbf{0 Errors, 0 Warnings} và xuất bản đồ phân bố sụt áp lưu tại \texttt{reports/pnr/voltus/fp6\_icg\_u65/}.
-\end{enumerate}
-
-\paragraph{Tổng quan bản đồ phân bố Static IR-Drop, Ground Bounce và RLRP (Hình~\ref{fig:voltus_vdd_ir} đến Hình~\ref{fig:voltus_vdd_rlrp}):} Do 4 nguồn cấp áp \texttt{VDD/VSS} đặt tại 4 góc vòng nguồn \texttt{Metal11}, điện áp vùng biên và 4 góc chip gần như lý tưởng ($0{,}900\text{ V}$, màu xanh lá/vàng, trở kháng RLRP thấp nhất $1{,}36\ \Omega$). Sụt áp và nhiễu đất phân bố đồng tâm, tăng dần vào vùng tâm hơi lệch trái ngay phía dưới cạnh đáy hai SRAM macro -- đúng điểm giao mật độ chuyển mạch cao giữa \texttt{u\_cpu1}, \texttt{u\_bus} và cạnh phải của \texttt{u\_cpu0}. Nhờ lưới Core Rings \texttt{M10/M11} ($3{,}0\ \mu\text{m}$) kết hợp Stripes trực giao \texttt{M8/M9} bước $25\ \mu\text{m}$ và công suất được ICG cắt giảm một nửa, đỉnh sụt áp ở tâm chip chỉ đạt \textbf{$0{,}176\text{ mV}$ trên VDD} ($0{,}185\text{ mV}$ toàn mạng) và \textbf{$0{,}199\text{ mV}$ trên VSS}, đồng thời RLRP hai lưới đối xứng sát ($11{,}11\ \Omega$ vs $11{,}32\ \Omega$), chứng minh lưới PDN không có điểm nghẽn dòng cục bộ.
-
-\begin{table}[H]
+\begin{figure}[htbp]
 \centering
-\caption{Kết quả phân tích Static IR-Drop, Ground Bounce và RLRP trên Cadence Voltus 23.14 (\texttt{FP6\_icg\_u65}, $\text{VDD}=0{,}900\text{ V}$).}
-\label{tab:voltus_ir_drop}
+\includegraphics[width=0.96\linewidth]{log_step4_eco4_convergence_kitty.png}
+\caption{Câu lệnh chạy \texttt{eco\_fp6\_eco4.tcl} và log hội tụ $42 \to 20 \to 5 \to 2 \to 0$ \texttt{max\_transition}}
+\label{fig:log_step4_eco4}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{fp6_eco4_signoff_logs_kitty.png}
+\caption{Ảnh chụp log Sign-off trực tiếp của cấu hình chốt \texttt{FP6\_icg\_eco4} trên máy chủ \texttt{vm1}}
+\label{fig:fp6_eco4_signoff_logs}
+\end{figure}
+
+Từ Hình~\ref{fig:log_step4_eco4} và Hình~\ref{fig:fp6_eco4_signoff_logs}, các báo cáo thô trên máy chủ \texttt{vm1} xác nhận đồng thời cả quá trình hội tụ đơn điệu $42 \to 20 \to 5 \to 2 \to 0$ của thuật toán ECO4 lẫn 4 lớp đóng kín của bản chốt \texttt{FP6\_icg\_eco4}: (1) Innovus Setup đạt $\text{WNS}=+0{,}032\text{ ns}$ ($0/5.633$), Hold đạt $+0{,}142\text{ ns}$ ($0/5.633$), $0 (0)$ \texttt{max\_cap}, $0 (0)$ \texttt{max\_tran} và $0 (0)$ \texttt{max\_length}; (2) kiểm định hình học \texttt{checkPlace}, \texttt{verify\_drc}, \texttt{verifyProcessAntenna} và \texttt{verifyConnectivity} sạch $0$ lỗi / $0$ cảnh báo; (3) Tempus 23.14 hậu CTS đồng bộ (\texttt{tempus\_postcts/}) đạt \texttt{MET} ($0$ vi phạm) với Setup $+0{,}025\text{ ns}$ và Hold $+0{,}005\text{ ns}$; và (4) Voltus 23.14 xác nhận lưới \texttt{VDD/VSS} sạch $0$ vi phạm với sụt áp cực đại dưới $0{,}2\text{ mV}$.
+
+\section{Kiểm định STA Độc lập trên Cadence Tempus 23.14 (2-View MMMC)}
+Kịch bản \texttt{scripts/run\_tempus\_soc.tcl} nạp định nghĩa 2-View MMMC bằng lệnh \texttt{read\_view\_\allowbreak definition}, đọc netlist sạch không filler \texttt{soc\_top\_pnr\_\allowbreak lec.v} ($0$ cảnh báo \texttt{FILL*}), nạp SPEF kèm tụ xuyên nhiễu SI ($123.884$ coupling caps và $455.854$ điện trở ký sinh cho \texttt{FP6\_icg\_eco4}; $144.028$ coupling caps cho Base55) trên cả hai góc \texttt{rc\_worst} và \texttt{rc\_best}, bật \texttt{set\_propagated\_clock}, \texttt{onChipVariation + cppr both}, \texttt{aae -siAware true} rồi chạy \texttt{update\_timing -full}. Đặc biệt trên bản chốt \texttt{FP6\_icg\_eco4}, nhóm kiểm định song song cả hai bộ ràng buộc: (i) bộ Pre-CTS đối xứng \texttt{scripts/soc.view} (so sánh trực tiếp với Base55 ở cả Nominal và OCV $\pm 5\%$) và (ii) bộ đồng bộ hậu CTS \texttt{scripts/soc\_postcts.view} nạp cặp \texttt{soc\_postcts\_\{setup,hold\}.sdc} xuất trực tiếp từ Innovus CCOpt (Bảng~\ref{tab:tempus_mmmc}).
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả STA và công suất độc lập trên Tempus 23.14 (2-View MMMC, $T = 10{,}000\text{ ns}$)}
+\label{tab:tempus_mmmc}
 \footnotesize
+\setlength{\tabcolsep}{3.2pt}
 \renewcommand{\arraystretch}{1.2}
-\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}p{3.9cm}|>{\raggedright\arraybackslash}X|}
+\begin{tabularx}{\linewidth}{|l|>{\raggedright\arraybackslash}X|c|c|c|}
 \hline
 \rowcolor{uitlight}
-\textbf{Hạng mục đo Voltus 23.14} & \textbf{Giá trị đo thực tế} & \textbf{Tiêu chuẩn và Ý nghĩa vật lý} \\
+\textbf{Thiết kế} & \textbf{Chế độ Tempus 2-View} & \makecell{\textbf{Setup WNS / TNS}\\\textbf{(ns, fail)}} & \makecell{\textbf{Hold WNS / THS}\\\textbf{(ns, fail)}} & \makecell{\textbf{Power}\\\textbf{(mW)}} \\
 \hline
-Tổng công suất tĩnh (Voltus) & \textbf{$1{,}66785\text{ mW}$} & Internal $0{,}96373\text{ mW}$ ($57{,}78\%$) $\cdot$ Switching $0{,}69822\text{ mW}$ ($41{,}86\%$) $\cdot$ Leakage $0{,}00589\text{ mW}$ ($0{,}35\%$); khớp sát Innovus $1{,}6679\text{ mW}$. \\
-Tổng dòng tĩnh tiêu thụ & \textbf{$1{,}853\text{ mA}$} & Phân bố trên $22.077$ current taps ($169$ PGV views; $86.129$ R\textsubscript{VDD}, $83.035$ R\textsubscript{VSS}). \\
-\rowcolor{passgreen!10}
-\textbf{VDD Static IR Drop (M1 max)} & \textbf{$0{,}176\text{ mV}$} ($0{,}185\text{ mV}$ toàn mạng) & $0{,}020\%\ \text{VDD}$, nhỏ hơn $255\times$ ngưỡng $5\%$ ($45\text{ mV}$) -- \textcolor{passgreen}{\textbf{0 vi phạm}}. \\
-\rowcolor{passgreen!10}
-\textbf{VSS Ground Bounce (M1 max)} & \textbf{$0{,}199\text{ mV}$} (Avg $0{,}139\text{ mV}$) & Nhỏ hơn $226\times$ ngưỡng $45\text{ mV}$ -- \textcolor{passgreen}{\textbf{0 vi phạm}}. \\
-Effective Drop (\texttt{VDD+VSS}) & Avg $0{,}288\text{ mV}$ $\cdot$ \textbf{Max $0{,}384\text{ mV}$} & Min $61{,}771\ \mu\text{V}$; đỉnh chỉ $0{,}043\%\ \text{VDD}$ tại vùng tâm \texttt{u\_cpu1}/\texttt{u\_bus}/\texttt{u\_cpu0}. \\
-Trở kháng \textbf{RLRP (VDD)} & Min $1{,}362$ $\cdot$ Avg $6{,}168$ $\cdot$ \textbf{Max $11{,}105\ \Omega$} & Mạng Rings M10/M11 + Stripes M8/M9 phân bố đồng đều toàn lõi. \\
-Trở kháng \textbf{RLRP (VSS)} & Min $1{,}561$ $\cdot$ Avg $6{,}360$ $\cdot$ \textbf{Max $11{,}318\ \Omega$} & Đối xứng sát với lưới VDD, không tồn tại điểm nghẽn cục bộ. \\
-Toàn vẹn lưới (Grid Integrity) & \textbf{0 Errors, 0 Warnings} & $0$ Missing PGV, $0$ Disconnected Instances, $0$ Floating Pins, $0$ Dropped Sources, $0$ EM/IR Violations. \\
+Base55 & Pre-CTS Nominal (\texttt{soc.view}) & $-1{,}279 / -2{,}877$ (9) & $-0{,}007 / -0{,}026$ (8) & 3,5604 \\
+Base55 & Pre-CTS OCV $\pm 5\%$ (\texttt{soc.view}) & $-1{,}875 / -11{,}237$ (24) & $-0{,}031 / -1{,}244$ (120) & 3,5604 \\
+\texttt{FP6\_icg\_eco4} & Pre-CTS Nominal (\texttt{soc.view}) & $-0{,}072 / -0{,}159$ (4) & $-0{,}016 / -0{,}124$ (38) & 0,9001 ($-74{,}7\%$) \\
+\texttt{FP6\_icg\_eco4} & Pre-CTS OCV $\pm 5\%$ (\texttt{soc.view}) & $-0{,}608 / -4{,}166$ (13) & $-0{,}043 / -3{,}124$ (314) & 0,9001 ($-74{,}7\%$) \\
+\rowcolor{passgreen!12}
+\textbf{\texttt{FP6\_icg\_eco4}} & \textbf{Post-CTS (\texttt{soc\_postcts.view})} & \textbf{\textcolor{passgreen}{MET}: $+0{,}025 / 0{,}000$ (0)} & \textbf{\textcolor{passgreen}{MET}: $+0{,}005 / 0{,}000$ (0)} & \textbf{0,9001 ($-74{,}7\%$)} \\
 \hline
 \end{tabularx}
 \end{table}
 
-\begin{figure}[H]
+\paragraph{Giải trình đồng bộ hóa Timing và Power giữa Innovus 21.19 và Tempus 23.14 trên \texttt{FP6\_icg\_eco4}:}
+\begin{enumerate}[leftmargin=1.0cm, itemsep=2.5pt]
+  \item \textbf{Chứng minh nguyên nhân lệch Pre-CTS và đóng kín Post-CTS (\texttt{MET}, $0$ vi phạm):} Khi nạp SDC Pre-CTS đối xứng (\texttt{soc.view}), đường tới hạn Path~1 (\texttt{u\_cpu0\_reg\_\allowbreak memwb\_wbsel\_reg[0]/Q} $\to$ \texttt{u\_cpu0\_reg\_\allowbreak pc\_reg[31]/D}) có tổng trễ datapath trên Tempus là $9{,}787\text{ ns}$ ($10{,}744 - 0{,}957$), thực tế nhanh hơn Innovus ($9{,}802\text{ ns} = 10{,}632 - 0{,}830$) đúng $15\text{ ps}$. Độ lệch $-0{,}072\text{ ns}$ Setup (Phase Shift $10{,}000\text{ ns}$, $4$ path) và $-0{,}016\text{ ns}$ Hold ($38$ path) chỉ phát sinh do CCOpt \texttt{update\_io\_latency} trong Innovus bù \texttt{Source Insertion Delay} bất đối xứng ($0{,}371\text{ ns}$ Launch vs $0{,}500\text{ ns}$ Capture ở Setup) trong khi \texttt{soc\_syn\_icg.sdc} pre-CTS giữ đối xứng $0{,}500\text{ ns}$. Khi đồng bộ bằng cặp tệp ràng buộc hậu CTS thực xuất từ Innovus (\texttt{soc\_postcts\_\allowbreak \{setup,hold\}.sdc} qua \texttt{scripts/\allowbreak soc\_postcts.view}), Tempus 23.14 độc lập đạt \textbf{\texttt{MET} ($0$ vi phạm)} trên cả hai góc: Setup worst Path~1 đạt \textbf{Slack Time $+0{,}025\text{ ns}$} (\texttt{Required 10,706 - Arrival 10,681}, \texttt{Uncertainty 0,150}, \texttt{u\_cpu1\_reg\_\allowbreak idex\_rs1\_reg[2]/Q} $\to$ \texttt{u\_cpu1\_reg\_\allowbreak pc\_reg[31]/D}) và Hold worst Path~1 đạt \textbf{Slack Time $+0{,}005\text{ ns}$} (\texttt{Arrival 0,711 - Required 0,706}, \texttt{Uncertainty 0,050}, \texttt{i\_gpio\_in[10]} $\to$ \texttt{u\_gpio\_reg\_\allowbreak gpio\_in\_sync1\_reg[10]/D}).
+  \item \textbf{Chênh lệch Power ($1{,}6688\text{ mW}$ Innovus vs $0{,}9001\text{ mW}$ Tempus):} Báo cáo công suất của Innovus cưỡng bức \texttt{Sequential Element Activity = 0.20} trên mọi ngõ ra \texttt{Q} của flip-flop (không hạ hoạt độ tổ hợp hạ lưu dù $94{,}26\%$ flop có ICG $\Rightarrow$ \texttt{Combinational} $= 0{,}7596\text{ mW}$). Ngược lại, engine Voltus trong Tempus chạy Activity Propagation (\texttt{Sequential Element Activity: N.A.}) xuyên qua $161$ cell ICG, hạ \texttt{Combinational} xuống $0{,}2093\text{ mW}$ (giảm $3{,}63\times$) trong khi \texttt{Clock Power} khớp sát ($0{,}2687$ vs $0{,}2466\text{ mW}$). Do đó con số $1{,}6688\text{ mW}$ dùng trong bảng PPA là giá trị bảo thủ an toàn (worst-case vectorless). Bằng chứng câu lệnh thực thi và báo cáo Setup/Hold/Power của Tempus 23.14 trên \texttt{vm1} được trích trực tiếp tại Hình~\ref{fig:log_step5_tempus}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{log_step5_tempus_mmmc_kitty.png}
+\caption{Câu lệnh chạy Tempus 23.14 và log STA 2-View MMMC (Post-CTS MET và Pre-CTS)}
+\label{fig:log_step5_tempus}
+\end{figure}
+
+\section{Phân tích Sụt áp Static IR-Drop, Ground Bounce và RLRP trên Cadence Voltus 23.14}
+Ở bộ kit học thuật GPDK 45nm, gói phân phối mặc định không đi kèm sẵn thư viện dòng điện Power-Grid View (\texttt{.cl}). Để hoàn thiện trọn vẹn mắt xích kiểm định lưới nguồn PDN (Power Integrity Sign-off) cho bản chốt \texttt{FP6\_icg\_eco4}, nhóm chạy kịch bản \texttt{scripts/run\_voltus\_standalone.tcl} trực tiếp trên Cadence Voltus 23.14 theo quy trình 3 bước khép kín:
+\begin{enumerate}[leftmargin=1.2cm, itemsep=2pt]
+  \item \textbf{Tự sinh thư viện PGV \texttt{techonly.cl}:} Sử dụng lệnh \texttt{set\_pg\_library\_mode -celltype techonly} đọc trực tiếp tệp công nghệ ký sinh \texttt{gpdk045\_v\_6\_0/\allowbreak qrc/typical/\allowbreak qrcTechFile} và tệp hình học LEF của stdcell + SRAM macro, tạo thành công $169$ Power-Grid Views không lỗi.
+  \item \textbf{Mô hình hóa nguồn cấp áp tại 4 góc vòng nguồn Metal11:} Trích xuất tọa độ thực từ \texttt{soc\_top\_final.def}, đặt $4$ điểm cấp áp lý tưởng trên \texttt{Metal11} tại đúng tâm 4 góc vòng nguồn \texttt{VDD} ($0{,}900\text{ V}$) và \texttt{VSS} ($0{,}000\text{ V}$), áp đặt ngưỡng kiểm định công nghiệp $5\%\ \text{VDD} = 45\text{ mV}$ ở góc Slow ($0{,}9\text{ V}, 125^\circ\text{C}$, hoạt độ $\alpha = 0{,}20$).
+  \item \textbf{Giải lưới điện trở PDN độ chính xác cao (\texttt{-accuracy hd}):} Voltus dựng mô hình mạng gồm $86.163$ điện trở trên lưới VDD, $83.061$ điện trở trên lưới VSS và $22.093$ điểm hút dòng (Current Taps cho $22.083$ phần tử hoạt động), kết thúc với $0$ Errors, $0$ Warnings và lưu trọn bộ báo cáo tại \texttt{reports/pnr/area\_sweep/FP6\_icg\_eco4/voltus/}.
+\end{enumerate}
+
+\paragraph{Tổng quan kết quả đo (Bảng~\ref{tab:voltus_ir_drop}), log thực thi (Hình~\ref{fig:log_step6_voltus}) và bản đồ phân bố (Hình~\ref{fig:voltus_vdd_ir} đến Hình~\ref{fig:voltus_vdd_rlrp}):} Như tổng hợp định lượng tại Bảng~\ref{tab:voltus_ir_drop}, do $4$ nguồn cấp áp \texttt{VDD/VSS} đặt tại 4 góc vòng nguồn \texttt{Metal11}, điện áp vùng biên và 4 góc chip gần như lý tưởng ($0{,}900\text{ V}$, màu xanh lá/vàng, trở kháng RLRP thấp nhất $1{,}3625\ \Omega$). Sụt áp và nhiễu đất phân bố đồng tâm, tăng dần vào vùng tâm hơi lệch trái ngay phía dưới cạnh đáy hai SRAM macro -- đúng điểm giao mật độ chuyển mạch cao giữa \texttt{u\_cpu1}, \texttt{u\_bus} và cạnh phải của \texttt{u\_cpu0}. Nhờ lưới Core Rings \texttt{M10/M11} ($3{,}0\ \mu\text{m}$) kết hợp Stripes trực giao \texttt{M8/M9} bước $25\ \mu\text{m}$ và công suất được ICG cắt giảm gần một nửa, đỉnh sụt áp ở tâm chip chỉ đạt $0{,}176\text{ mV}$ trên lớp tải \texttt{Metal1} của VDD ($0{,}185\text{ mV}$ toàn mạng, điện áp thấp nhất $0{,}899815\text{ V}$) và $0{,}199\text{ mV}$ trên VSS, đồng thời RLRP hai lưới đối xứng sát ($11{,}1050\ \Omega$ vs $11{,}3176\ \Omega$), chứng minh lưới PDN không có điểm nghẽn dòng cục bộ.
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả phân tích Static IR-Drop, Ground Bounce và RLRP trên Voltus 23.14 (\texttt{FP6\_icg\_eco4})}
+\label{tab:voltus_ir_drop}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\rowcolor{uitlight}
+\textbf{Hạng mục đo Voltus 23.14} & \textbf{Giá trị đo thực tế} & \textbf{Tiêu chuẩn và Ý nghĩa vật lý} \\
+\hline
+Tổng công suất tĩnh (Voltus) & $1{,}66877\text{ mW}$ & Internal $0{,}96387\text{ mW}$ ($57{,}76\%$) $\cdot$ Switching $0{,}69901\text{ mW}$ ($41{,}89\%$) $\cdot$ Leakage $0{,}00590\text{ mW}$ ($0{,}35\%$); khớp sát Innovus $1{,}66884\text{ mW}$. \\
+Tổng dòng tĩnh tiêu thụ & $1{,}854\text{ mA}$ & Phân bố trên $22.093$ current taps ($22.083$ active insts, $169$ PGVs; $86.163$ R\textsubscript{VDD}, $83.061$ R\textsubscript{VSS}). \\
+\rowcolor{passgreen!10}
+VDD Static IR Drop (M1 max) & $0{,}176\text{ mV}$ ($0{,}185\text{ mV}$ toàn mạng) & Min $0{,}899815\text{ V}$ ($0{,}021\%\ \text{VDD}$), nhỏ hơn $243\times$ ngưỡng $5\%$ ($45\text{ mV}$) -- \textcolor{passgreen}{\textbf{0 vi phạm}}. \\
+\rowcolor{passgreen!10}
+VSS Ground Bounce (M1 max) & $0{,}199\text{ mV}$ (Avg $0{,}139\text{ mV}$) & Nhỏ hơn $226\times$ ngưỡng $45\text{ mV}$ -- \textcolor{passgreen}{\textbf{0 vi phạm}}. \\
+Effective Drop (\texttt{VDD+VSS}) & Avg $0{,}288\text{ mV}$ $\cdot$ Max $0{,}384\text{ mV}$ & Min EIV $0{,}899616\text{ V}$; đỉnh chỉ $0{,}043\%\ \text{VDD}$ tại vùng tâm \texttt{u\_cpu1}/\texttt{u\_bus}/\texttt{u\_cpu0}. \\
+Trở kháng RLRP (VDD) & Min $1{,}3625$ $\cdot$ Avg $6{,}1673$ $\cdot$ Max $11{,}1050\ \Omega$ & Mạng Rings M10/M11 + Stripes M8/M9 phân bố đồng đều toàn lõi. \\
+Trở kháng RLRP (VSS) & Min $1{,}5614$ $\cdot$ Avg $6{,}3584$ $\cdot$ Max $11{,}3176\ \Omega$ & Đối xứng sát với lưới VDD, không tồn tại điểm nghẽn cục bộ. \\
+Toàn vẹn lưới (Grid Integrity) & 0 Errors, 0 Warnings & $0$ Missing PGV, $0$ Disconnected Instances, $0$ Floating Pins, $0$ Dropped Sources, $0$ EM/IR Violations. \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{log_step6_voltus_irdrop_kitty.png}
+\caption{Câu lệnh chạy Voltus 23.14 và log kiểm định Static IR-Drop, RLRP trên \texttt{FP6\_icg\_eco4}}
+\label{fig:log_step6_voltus}
+\end{figure}
+
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.78\linewidth]{voltus_fp6_vdd_ir.png}
-\caption{Bản đồ phân bố sụt áp tĩnh \texttt{VDD Static IR Drop} trên \texttt{FP6\_icg\_u65}.}
+\caption{Bản đồ phân bố sụt áp tĩnh VDD trên cấu hình FP6}
 \label{fig:voltus_vdd_ir}
 \end{figure}
 
-Dựa vào hình trên, tất cả các bậc điện áp trên thang màu bên phải đều hiển thị $0{,}900\text{ V}$ do độ sụt áp VDD cực đại toàn chip dưới $0{,}2\text{ mV}$ ($0{,}176\text{ mV}$ tại lớp tải \texttt{Metal1} và $0{,}185\text{ mV}$ tính cả lưới nguồn tầng trên, tương đương $0{,}020\%\ \text{VDD}$). Hình thái phân bố có dạng đồng tâm rất rõ: 4 góc đặt nguồn áp lý tưởng trên vòng nguồn \texttt{Metal11} giữ màu xanh lá/vàng (điện áp sát $0{,}900\text{ V}$), trong khi vùng đỏ sẫm ($8\%$ số node lưới) tập trung ở vùng tâm hơi lệch trái ngay dưới cạnh đáy hai SRAM macro, trùng khớp vị trí hội tụ mật độ chuyển mạch cao của \texttt{u\_cpu1}, \texttt{u\_bus} và cạnh phải của \texttt{u\_cpu0}. Hai góc trên-trái và trên-phải của 2 Hard Macro SRAM không có ray stdcell \texttt{Metal1} đi qua mà được cấp điện trực tiếp từ Block Rings \texttt{Metal5/Metal6} nối lên Stripes \texttt{M8/M9}.
+Từ Hình~\ref{fig:voltus_vdd_ir}, tất cả các bậc điện áp trên thang màu bên phải đều hiển thị $0{,}900\text{ V}$ do độ sụt áp VDD cực đại toàn chip dưới $0{,}2\text{ mV}$ ($0{,}176\text{ mV}$ tại lớp tải \texttt{Metal1} và $0{,}185\text{ mV}$ tính cả lưới nguồn tầng trên, tương đương $0{,}021\%\ \text{VDD}$). Hình thái phân bố có dạng đồng tâm rất rõ: 4 góc đặt nguồn áp lý tưởng trên vòng nguồn \texttt{Metal11} giữ màu xanh lá/vàng (điện áp sát $0{,}900\text{ V}$), trong khi vùng đỏ sẫm ($8\%$ số node lưới) tập trung ở vùng tâm hơi lệch trái ngay dưới cạnh đáy hai SRAM macro, trùng khớp vị trí hội tụ mật độ chuyển mạch cao của \texttt{u\_cpu1}, \texttt{u\_bus} và cạnh phải của \texttt{u\_cpu0}. Hai góc trên-trái và trên-phải của 2 Hard Macro SRAM không có ray stdcell \texttt{Metal1} đi qua mà được cấp điện trực tiếp từ Block Rings \texttt{Metal5/Metal6} nối lên Stripes \texttt{M8/M9}.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.78\linewidth]{voltus_fp6_vss_bounce.png}
-\caption{Bản đồ phân bố nhiễu đất \texttt{VSS Ground Bounce} trên \texttt{FP6\_icg\_u65}.}
+\caption{Bản đồ phân bố nhiễu đất VSS trên cấu hình FP6}
 \label{fig:voltus_vss_bounce}
 \end{figure}
 
-Dựa vào hình trên, bản đồ dội đất thể hiện chính xác mức nâng thế trên lưới \texttt{VSS}. Chỉ $1\%$ node sát 4 pad đất góc nằm trong dải $4{,}1\text{--}24{,}9\ \mu\text{V}$ (xanh lá), $75\%$ diện tích lõi nằm trong khoảng $0{,}100\text{--}0{,}174\text{ mV}$ (vàng--cam), còn $12\%$ node tại vùng tâm đạt đỉnh $0{,}174\text{--}0{,}199\text{ mV}$ (đỏ sẫm), với giá trị trung bình toàn chip chỉ $0{,}139\text{ mV}$. Hình thái đối xứng sát với bản đồ \texttt{VDD} (tổng sụt áp hiệu dụng \texttt{EIV Drop} = \texttt{VDD + VSS} trung bình $0{,}288\text{ mV}$, cực đại $0{,}384\text{ mV} = 0{,}043\%\ \text{VDD}$, nhỏ hơn $117\times$ trần $5\%$), cho thấy đường cấp nguồn và đường hồi đất cân bằng, không có điểm nâng thế đất cục bộ.
+Từ Hình~\ref{fig:voltus_vss_bounce}, bản đồ dội đất thể hiện chính xác mức nâng thế trên lưới \texttt{VSS}. Chỉ $1\%$ node sát 4 pad đất góc nằm trong dải $4{,}1\text{--}24{,}9\ \mu\text{V}$ (xanh lá), $75\%$ diện tích lõi nằm trong khoảng $0{,}100\text{--}0{,}174\text{ mV}$ (vàng--cam), còn $12\%$ node tại vùng tâm đạt đỉnh $0{,}174\text{--}0{,}199\text{ mV}$ (đỏ sẫm), với giá trị trung bình toàn chip chỉ $0{,}139\text{ mV}$. Hình thái đối xứng sát với bản đồ \texttt{VDD} (tổng sụt áp hiệu dụng \texttt{EIV Drop} = \texttt{VDD + VSS} trung bình $0{,}288\text{ mV}$, cực đại $0{,}384\text{ mV} = 0{,}043\%\ \text{VDD}$, nhỏ hơn $117\times$ trần $5\%$), cho thấy đường cấp nguồn và đường hồi đất cân bằng, không có điểm nâng thế đất cục bộ.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.78\linewidth]{voltus_fp6_vdd_rlrp.png}
-\caption{Bản đồ phân bố trở kháng đường nguồn \texttt{VDD RLRP} trên \texttt{FP6\_icg\_u65}.}
+\caption{Bản đồ phân bố trở kháng đường nguồn VDD RLRP trên cấu hình FP6}
 \label{fig:voltus_vdd_rlrp}
 \end{figure}
 
-Dựa vào hình trên, bản đồ trở kháng đường nguồn \texttt{VDD RLRP} (điện trở hiệu dụng tới nguồn cấp) bộc lộ trực quan cấu trúc vật lý của lưới PDN và tác động của ICG:
+Từ Hình~\ref{fig:voltus_vdd_rlrp}, bản đồ trở kháng đường nguồn \texttt{VDD RLRP} (điện trở hiệu dụng tới nguồn cấp) bộc lộ trực quan cấu trúc vật lý của lưới PDN và tác động của ICG:
 \begin{itemize}[leftmargin=1.15cm, itemsep=2pt]
   \item \textbf{Hai vùng vuông xanh lá đồng nhất ở góc trên:} Chính là 2 Hard Macro \texttt{sram\_2k\_macro} có trở kháng đường nguồn thấp nhất ($1{,}36\text{--}2{,}58\ \Omega$) nhờ được bao quanh bởi Block Rings rộng $2{,}0\ \mu\text{m}$ trên \texttt{Metal5/Metal6} nối via trực tiếp lên lưới tầng cao.
-  \item \textbf{Mẫu sọc dọc xanh--vàng--đỏ xen kẽ trong vùng Standard Cell:} Các dải sọc dọc màu xanh lá/vàng trở kháng thấp ($2{,}58\text{--}5{,}02\ \Omega$) trùng khớp chính xác với chu kỳ bước $25{,}0\ \mu\text{m}$ của các thanh \textbf{Power Stripes dọc \texttt{Metal8}} (nơi dòng thả thẳng qua chồng via xuống ray \texttt{Metal1}). Ngược lại, các dải cam/đỏ ($8{,}67\text{--}11{,}11\ \Omega$, trong đó chỉ $2\%$ số cell thuộc dải đỉnh $9{,}89\text{--}11{,}11\ \Omega$) nằm ngay chính giữa khoảng cách hai thanh Stripe \texttt{Metal8}, nơi dòng phải chạy ngang xa nhất dọc theo ray \texttt{Metal1} hẹp. Điều này xác nhận lưới PDN sạch đứt gãy via; đồng thời chỉ ra rằng bước Stripe $25\ \mu\text{m}$ là yếu tố chi phối chính giá trị đỉnh \texttt{RLRP}.
-  \item \textbf{Hiệu quả cải thiện Power Integrity nhờ ICG (\texttt{FP6\_icg\_u65} vs \texttt{Base55}):} So sánh trực tiếp trên cùng luồng Voltus 23.14, việc áp dụng ICG Clock Gating giúp tổng dòng tải tĩnh giảm gần một nửa (từ $3{,}631\text{ mA}$ ở \texttt{Base55} xuống $1{,}853\text{ mA}$, giảm \textbf{$49{,}0\%$}) kết hợp Die thu gọn $-21{,}8\%$ kéo trở kháng trung bình \texttt{R\textsubscript{eff}} giảm từ $6{,}682\ \Omega$ xuống $6{,}168\ \Omega$ ($-7{,}7\%$). Nhờ hiệu ứng kép $\Delta V = I \cdot R_{\text{eff}}$, sụt áp hiệu dụng cực đại \texttt{EIV Drop} giảm hơn một nửa từ \textbf{$0{,}794\text{ mV}$} (\texttt{Base55}) xuống còn \textbf{$0{,}384\text{ mV}$} (\texttt{FP6\_icg\_u65}, giảm \textbf{$51{,}6\%$}).
+  \item \textbf{Mẫu sọc dọc xanh--vàng--đỏ xen kẽ trong vùng Standard Cell:} Các dải sọc dọc màu xanh lá/vàng trở kháng thấp ($2{,}58\text{--}5{,}02\ \Omega$) trùng khớp chính xác với chu kỳ bước $25{,}0\ \mu\text{m}$ của các thanh Power Stripes dọc \texttt{Metal8} (nơi dòng thả thẳng qua chồng via xuống ray \texttt{Metal1}). Ngược lại, các dải cam/đỏ ($8{,}67\text{--}11{,}11\ \Omega$, trong đó chỉ $2\%$ số cell thuộc dải đỉnh $9{,}89\text{--}11{,}11\ \Omega$) nằm ngay chính giữa khoảng cách hai thanh Stripe \texttt{Metal8}, nơi dòng phải chạy ngang xa nhất dọc theo ray \texttt{Metal1} hẹp. Điều này xác nhận lưới PDN sạch đứt gãy via; đồng thời chỉ ra rằng bước Stripe $25\ \mu\text{m}$ là yếu tố chi phối chính giá trị đỉnh \texttt{RLRP}.
+  \item \textbf{Hiệu quả cải thiện Power Integrity nhờ ICG (\texttt{FP6\_icg\_eco4} vs Base55):} So sánh trực tiếp trên cùng luồng Voltus 23.14, việc áp dụng ICG Clock Gating giúp tổng dòng tải tĩnh giảm gần một nửa (từ $3{,}631\text{ mA}$ ở Base55 xuống $1{,}854\text{ mA}$, giảm $48{,}9\%$) kết hợp Die thu gọn $-21{,}8\%$ kéo trở kháng trung bình \texttt{R\textsubscript{eff}} giảm từ $6{,}682\ \Omega$ xuống $6{,}167\ \Omega$ ($-7{,}7\%$). Nhờ hiệu ứng kép $\Delta V = I \cdot R_{\text{eff}}$, sụt áp hiệu dụng cực đại \texttt{EIV Drop} giảm hơn một nửa từ $0{,}794\text{ mV}$ (Base55) xuống còn $0{,}384\text{ mV}$ (\texttt{FP6\_icg\_eco4}, giảm $51{,}6\%$).
 \end{itemize}
 
-\section{Minh bạch DRV và Giới hạn Khách quan của Bộ kit GPDK 45nm}
-Để bảo đảm tính trung thực kỹ thuật của báo cáo vi mạch, nhóm công khai đầy đủ các giới hạn vật lý của bộ thư viện học thuật GPDK 45nm và các hạng mục còn tồn đọng trên bản \texttt{FP6\_icg\_u65}:
+\section{Minh bạch Trạng thái DRV và Giới hạn Khách quan của Bộ kit GPDK 45nm}
+\label{sec:drv_limits}
+
+Để bảo đảm tính trung thực kỹ thuật của báo cáo vi mạch, nhóm đối chiếu minh bạch trạng thái DRV giữa Innovus và Tempus cùng các giới hạn khách quan của bộ thư viện học thuật GPDK 45nm trên bản chốt \texttt{FP6\_icg\_eco4}:
 \begin{itemize}[leftmargin=1.2cm, itemsep=2.5pt]
-  \item \textbf{Minh bạch $42$ vi phạm \texttt{max\_transition} (\texttt{constraint\_violators.rpt}):} Dù \texttt{max\_cap}, \texttt{max\_length}, \texttt{clock\_max\_transition}, DRC, Antenna và Connectivity đều đạt $0$ vi phạm, vẫn còn $42$ net datapath vượt ngưỡng $0{,}280\text{ ns}$ ở góc Slow ($0{,}9\text{ V}/125^\circ\text{C}$, giảm $68\%$ so với $132$ net của \texttt{Base55}), trong đó xấu nhất đạt $0{,}781\text{ ns}$ tại \texttt{g222111/Y} / \texttt{FE\_OFC5239\_n\_7699/A} (gấp $2{,}79\times$ giới hạn). Về mặt vật lý bán dẫn, sườn tín hiệu quá chậm không thể xem nhẹ chỉ vì \texttt{max\_cap = 0}, bởi nó làm tăng công suất ngắn mạch (\textit{crowbar short-circuit power}) ở cổng nhận, đẩy phép tính trễ ngoại suy ra ngoài miền bảng tra NLDM và tăng độ nhạy với nhiễu xung xuyên âm (\textit{SI crosstalk glitch}). Muốn đưa chỉ số này về $0$, cần bổ sung một vòng ECO chèn buffer chia tải riêng. Riêng $165$ cảnh báo \texttt{set\_max\_fanout 32} là ngưỡng mềm do thư viện \texttt{.lib} GPDK45 có \texttt{\# Cells with max\_fanout: 0}.
+  \item \textbf{Minh bạch DRV giữa Innovus 21.19 và Tempus 23.14 sau ECO4:} Trên Innovus 21.19 (\texttt{signoff\_setup.summary.gz}, \texttt{constraint\_violators.rpt}), bản chốt \texttt{FP6\_icg\_eco4} đã đóng sạch hoàn toàn \textbf{$0 (0)$ \texttt{max\_transition} ($\le 0{,}280\text{ ns}$)}, $0 (0)$ \texttt{max\_cap}, $0 (0)$ \texttt{max\_length}, $0$ \texttt{clock\_max\_transition}, $0$ \texttt{checkPlace}, $0$ DRC, $0$ Antenna và $0$ Connectivity -- triệt tiêu $100\%$ cả $42/42$ net datapath vi phạm trước đây. Trên Tempus 23.14 (\texttt{tempus\_viol.rpt}), thiết kế đạt $0$ \texttt{max\_capacitance}, $0$ \texttt{min\_transition} và \textbf{$0$ vi phạm \texttt{max\_transition} trên toàn bộ standard cells}; Tempus chỉ ghi nhận thêm $6$ chân nội bộ của macro \texttt{sram\_2k\_macro} do tệp \texttt{sram\_2k\_macro.lib} đặt thuộc tính pin \texttt{max\_transition : 0.25} chặt hơn ngưỡng thiết kế $0{,}280\text{ ns}$ (đo thực tế $0{,}256\text{--}0{,}261\text{ ns}$, xấu nhất \texttt{u\_dsram\_ctrl\_u\_sram\_macro/D[27]} là $0{,}261\text{ ns}$, slack $-0{,}011\text{ ns}$, tất cả đều $< 0{,}280\text{ ns}$). Riêng $165$ cảnh báo thực ($167$ tổng) \texttt{set\_max\_fanout 32} là ngưỡng mềm do thư viện \texttt{.lib} GPDK45 có \texttt{\# Cells with max\_fanout: 0}.
   \item \textbf{Giới hạn cấu hình CTS và tế bào vật lý trong dòng chảy học thuật:} Cây xung nhịp CCOpt dùng cấu hình mặc định gồm $196$ buffer / $0$ inverter (không ép quy tắc định tuyến chống nhiễu NDR \texttt{2W2S} cho nhánh trục đồng hồ) và kịch bản PnR học thuật hiện chưa chèn nhóm tế bào vật lý \texttt{Well-Tap}, \texttt{Endcap} và tụ lọc nguồn \texttt{Decap} vào hàng stdcell.
-  \item \textbf{Giới hạn góc STA/SI và vòng khép ECO Tempus $\to$ Innovus:} Phân tích STA mới dừng ở 2 góc PVT chính (\texttt{Slow} $0{,}9\text{ V}/125^\circ\text{C}$ và \texttt{Fast} $1{,}1\text{ V}/0^\circ\text{C}$ kèm OCV+CPPR+SI-Aware), chưa mở rộng sang các góc chéo (\textit{cross corners}) hay AOCV/POCV, chưa xuất báo cáo định lượng riêng cho delta-delay/glitch của SI và chưa khép vòng lặp ngược ECO từ Tempus sang Innovus để triệt tiêu hoàn toàn $-0{,}071\text{ ns}$ Setup ($4$ path) và $-0{,}016\text{ ns}$ Hold ($38$ path) ở $100\text{ MHz}$ trên Tempus độc lập.
-  \item \textbf{Giới hạn SDF Back-Annotated GLS (\texttt{109.790} cảnh báo \texttt{*W,SDFNSB}):} Khi thử nghiệm \texttt{GLS\_SDF=1} trên \texttt{tb\_soc\_full}, Xcelium ghi nhận $109.790$ cảnh báo \texttt{*W,SDFNSB} do thư viện Verilog \texttt{slow\_vdd1v0\_basiccells.v} của GPDK45 \textbf{không định nghĩa khối \texttt{specify}} cho các cổng tổ hợp và buffer cây xung nhịp (\texttt{BUFX*}, \texttt{CLKBUFX*}, \texttt{INVX*}) trong khi \texttt{DFF*} vẫn bật \texttt{\$setup/\$hold}. Vì vậy, quy trình xác minh chuẩn trên GPDK45 kết hợp \textbf{Zero-Delay GLS (3/3 PASS) + Formal Conformal LEC (3/3 100\%) + 2-Corner STA (Innovus và Tempus)}.
-  \item \textbf{Giới hạn tệp đầu vào mức transistor của PDK và phạm vi Voltus (\texttt{techonly.cl}):} Bộ kit học thuật GPDK45 chỉ cung cấp LEF/LIB và QRC techfile, không đi kèm tệp layout mức transistor \texttt{gsclib045.gds}/\texttt{sram\_2k\_macro.gds} và netlist SPICE \texttt{.cdl}. Do đó, chưa thể thực hiện kiểm tra LVS mức transistor bằng Calibre/Pegasus hay trộn mặt nạ gửi xưởng đúc (tệp \texttt{soc\_top.gds} $30{,}6\text{ MB}$ chuẩn GDSII v3 chứa đầy đủ hình học định tuyến 11 lớp phục vụ kiểm chứng flow học thuật); tương tự, Cadence Voltus 23.14 dừng ở \textbf{Static IR-Drop và RLRP} với thư viện tự sinh \texttt{techonly.cl}, hoạt độ tĩnh vectorless $\alpha = 0{,}20$ và $4$ điểm cấp áp lý tưởng tại 4 góc vòng nguồn \texttt{Metal11}, chưa mô phỏng \textbf{Dynamic IR-Drop} ($L\,di/dt$ theo dạng sóng chuyển mạch VCD) hay phân tích dịch chuyển điện di (\textbf{EM}) mức transistor.
+  \item \textbf{Giới hạn góc STA/SI mở rộng:} Phân tích STA đã đóng kín hoàn toàn ở 2 góc PVT chính (\texttt{Slow} $0{,}9\text{ V}/125^\circ\text{C}$ và \texttt{Fast} $1{,}1\text{ V}/0^\circ\text{C}$ kèm OCV+CPPR+SI-Aware trên Innovus, và đồng bộ Post-CTS \texttt{MET} trên Tempus 23.14 Nominal), nhưng chưa mở rộng sang các góc chéo (cross corners) hay AOCV/POCV, và chưa khép vòng lặp tối ưu thêm biên cho chế độ Intra-Corner OCV $\pm 5\%$ trên Tempus.
+  \item \textbf{Giới hạn SDF Back-Annotated GLS (\texttt{109.790} cảnh báo \texttt{*W,SDFNSB}):} Khi thử nghiệm \texttt{GLS\_SDF=1} trên \texttt{tb\_soc\_full}, Xcelium ghi nhận $109.790$ cảnh báo \texttt{*W,SDFNSB} do thư viện Verilog \texttt{slow\_vdd1v0\_basiccells.v} của GPDK45 không định nghĩa khối \texttt{specify} cho các cổng tổ hợp và buffer cây xung nhịp (\texttt{BUFX*}, \texttt{CLKBUFX*}, \texttt{INVX*}) trong khi \texttt{DFF*} vẫn bật \texttt{\$setup/\$hold}. Vì vậy, quy trình xác minh chuẩn trên GPDK45 kết hợp Zero-Delay GLS ($4/4$ PASS) + Formal Conformal LEC ($3/3$ $100\%$) + 2-Corner STA (Innovus và Tempus Post-CTS \texttt{MET}).
+  \item \textbf{Giới hạn tệp đầu vào mức transistor của PDK và phạm vi Voltus (\texttt{techonly.cl}):} Bộ kit học thuật GPDK45 chỉ cung cấp LEF/LIB và QRC techfile, không đi kèm tệp layout mức transistor \texttt{gsclib045.gds}/\texttt{sram\_2k\_macro.gds} và netlist SPICE \texttt{.cdl}. Do đó, chưa thể thực hiện kiểm tra LVS mức transistor bằng Calibre/Pegasus hay trộn mặt nạ gửi xưởng đúc (tệp \texttt{soc\_top.gds} $30.714.648\text{ B}$ chuẩn GDSII v3 chứa đầy đủ hình học định tuyến 11 lớp phục vụ kiểm chứng flow học thuật); tương tự, Cadence Voltus 23.14 dừng ở Static IR-Drop và RLRP với thư viện tự sinh \texttt{techonly.cl}, hoạt độ tĩnh vectorless $\alpha = 0{,}20$ và $4$ điểm cấp áp lý tưởng tại 4 góc vòng nguồn \texttt{Metal11}, chưa mô phỏng Dynamic IR-Drop ($L\,di/dt$ theo dạng sóng chuyển mạch VCD) hay phân tích dịch chuyển điện di (EM) mức transistor.
 \end{itemize}

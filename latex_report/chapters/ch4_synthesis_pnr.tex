@@ -2,44 +2,55 @@
 % CHƯƠNG 4: TỔNG HỢP LOGIC (GENUS) VÀ THIẾT KẾ VẬT LÝ (INNOVUS)
 % ==============================================================================
 \chapter{TỔNG HỢP LOGIC VÀ QUY TRÌNH THIẾT KẾ VẬT LÝ RTL-TO-GDSII}
+\label{ch:syn_pnr}
+
+Toàn bộ dòng chảy tự động hóa RTL-to-GDSII trên máy chủ EDA \texttt{vm1} (\texttt{asiclab}) được tổ chức phân tầng rõ ràng trong thư mục làm việc \texttt{\textasciitilde/Final\_Project\_PD} gồm mã nguồn \texttt{rtl/}, ràng buộc \texttt{sdc/}, tập lệnh thực thi \texttt{scripts/}, tệp bàn giao \texttt{outputs/}, báo cáo \texttt{reports/} và nhật ký thực thi \texttt{work\_\{syn,lec,pnr\}/} như minh họa trực tiếp tại Hình~\ref{fig:log_step0_tree}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{log_step0_server_tree_kitty.png}
+\caption{Cấu trúc cây thư mục dự án, kịch bản tự động hóa và gói bàn giao trên máy chủ \texttt{vm1}}
+\label{fig:log_step0_tree}
+\end{figure}
 
 \section{Tổng hợp Logic đa kịch bản và ICG Clock Gating trên Cadence Genus 21.10}
 
 \paragraph{Quy trình thực thi từng bước trên Cadence Genus:} Kịch bản \texttt{scripts/run\_genus\_soc.tcl} được thực thi qua lệnh \texttt{genus -no\_gui -files scripts/run\_genus\_soc.tcl}, chạy tuần tự 5 bước chuẩn hóa để chuyển 16 tệp RTL sang gate-level netlist:
 \begin{enumerate}[leftmargin=1.15cm, itemsep=2pt]
-  \item \textbf{Nạp thư viện công nghệ:} Đọc tệp \texttt{slow\_vdd1v0\_basiccells.lib} (thư viện \textit{single-Vt}, $0{,}9\text{ V}, 125^\circ\text{C}$, \texttt{leakage\_power\_unit: 1pW}) và thư viện macro \texttt{sram\_2k\_macro.lib} (góc danh định duy nhất $1{,}0\text{ V}, 25^\circ\text{C}$, \texttt{leakage\_power\_unit: 1nW} trong bộ kit học thuật GPDK45) bằng \texttt{read\_libs}. Khi bật \texttt{SOC\_ENABLE\_ICG=1}, mở khóa \texttt{dont\_use false} cho nhóm tế bào khóa xung \texttt{TLATNTSCAX*}/\texttt{TLATNCAX*} và kích hoạt thuộc tính \texttt{lp\_insert\_clock\_gating true}.
+  \item \textbf{Nạp thư viện công nghệ:} Đọc tệp \texttt{slow\_vdd1v0\_basiccells.lib} (thư viện single-Vt, $0{,}9\text{ V}, 125^\circ\text{C}$, \texttt{leakage\_power\_unit: 1pW}) và thư viện macro \texttt{sram\_2k\_macro.lib} (góc danh định duy nhất $1{,}0\text{ V}, 25^\circ\text{C}$, \texttt{leakage\_power\_unit: 1nW} trong bộ kit học thuật GPDK45) bằng \texttt{read\_libs}. Khi bật \texttt{SOC\_ENABLE\_ICG=1}, mở khóa \texttt{dont\_use false} cho nhóm tế bào khóa xung \texttt{TLATNTSCAX*}/\texttt{TLATNCAX*} và kích hoạt thuộc tính \texttt{lp\_insert\_clock\_gating true}.
   \item \textbf{Đọc RTL và kiểm tra cấu trúc:} Nạp danh sách 16 tệp trong \texttt{rtl/filelist\_soc.f} bằng \texttt{read\_hdl -language v2001}, dựng phân cấp thiết kế \texttt{elaborate soc\_top} và xác minh không tồn tại module khuyết bằng \texttt{check\_design -unresolved} (bắt buộc $0$ unresolved).
   \item \textbf{Áp ràng buộc thời gian và bảo vệ macro:} Đọc \texttt{sdc/soc.sdc} (định nghĩa xung nhịp \texttt{clk} theo \texttt{SOC\_CLK\_PERIOD}, uncertainty Setup $1{,}5\%$ / Hold $0{,}5\%$, I/O delay $1{,}0\text{ ns}$ max / $0{,}2\text{ ns}$ min, driving cell \texttt{INVX2}, load $0{,}05\text{ pF}$, \texttt{max\_transition} $0{,}28\text{ ns}$, \texttt{max\_capacitance} $0{,}25\text{ pF}$), đặt \texttt{ideal\_network} cho \texttt{i\_resetn} và khóa bảo vệ 2 SRAM macro bằng \texttt{set\_dont\_touch [get\_cells -hier *sram\_macro*] true}.
   \item \textbf{Tổng hợp 3 tầng nỗ lực cao:} Chạy tuần tự \texttt{syn\_generic} $\to$ \texttt{syn\_map} $\to$ \texttt{syn\_opt} với effort \texttt{high}, bật \texttt{boundary\_optimization} và \texttt{resource\_sharing}.
-  \item \textbf{Làm sạch netlist và xuất báo cáo:} Khử các câu lệnh \texttt{assign} để tương thích hoàn toàn với Innovus, xuất netlist (\texttt{soc\_syn\_icg.v}), tệp ràng buộc sau tổng hợp (\texttt{soc\_syn\_icg.sdc}) cùng các báo cáo QoR, diện tích, công suất và clock gating. \textit{Dấu hiệu thành công:} $0$ lỗi unresolved, Setup $\text{WNS} \ge 0\text{ ns}$, $\text{TNS}=0\text{ ns}$ và Conformal LEC RTL $\to$ Netlist đạt $0$ Non-equivalent.
+  \item \textbf{Làm sạch netlist và xuất báo cáo:} Khử các câu lệnh \texttt{assign} để tương thích hoàn toàn với Innovus, xuất netlist (\texttt{soc\_syn\_icg.v}), tệp ràng buộc sau tổng hợp (\texttt{soc\_syn\_icg.sdc}) cùng các báo cáo QoR, diện tích, công suất và clock gating. Dấu hiệu thành công: $0$ lỗi unresolved, Setup $\text{WNS} \ge 0\text{ ns}$, $\text{TNS}=0\text{ ns}$ và Conformal LEC RTL $\to$ Netlist đạt $0$ Non-equivalent.
 \end{enumerate}
 
-Để khảo sát đường đặc tính PPA của kiến trúc Dual-Core RV32I trước khi bước vào PnR, nhóm chạy 5 kịch bản gồm 4 mức tần số $250 \to 100\text{ MHz}$ (không ICG) và kịch bản thứ 5 bật \textbf{ICG Clock Gating} tại $100\text{ MHz}$ (Bảng~\ref{tab:genus_sweep} và Hình~\ref{fig:genus_power}).
+Để khảo sát đường đặc tính PPA của kiến trúc Dual-Core RV32I trước khi bước vào PnR, nhóm chạy 5 kịch bản gồm 4 mức tần số $250 \to 100\text{ MHz}$ (không ICG) và kịch bản thứ 5 bật ICG Clock Gating tại $100\text{ MHz}$ (Bảng~\ref{tab:genus_sweep} và Hình~\ref{fig:genus_power}).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Kết quả tổng hợp 5 kịch bản trên Cadence Genus 21.10 (GPDK45 \texttt{slow 0,9V / 125$^\circ$C}).}
+\caption{Kết quả tổng hợp logic 5 kịch bản trên Genus (GPDK45 góc Slow)}
 \label{tab:genus_sweep}
 \small
 \renewcommand{\arraystretch}{1.2}
-\begin{tabularx}{\linewidth}{|l|c|c|c|c|c|X|}
+\begin{tabularx}{\linewidth}{|l|c|c|c|c|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{uitlight}
-\textbf{Kịch bản} & \textbf{Tần số} & \textbf{Chu kỳ} & \textbf{WNS / TNS} & \textbf{Cell Area} & \textbf{Power} & \textbf{Ghi chú kỹ thuật} \\
+\textbf{Kịch bản (Tag Genus)} & \textbf{Chu kỳ} & \textbf{WNS / TNS} & \textbf{Cell Area} & \textbf{Power} & \textbf{Ghi chú kỹ thuật} \\
 \rowcolor{uitlight}
- & \textbf{(MHz)} & \textbf{(ns)} & \textbf{(ns)} & \textbf{($\mu\text{m}^2$)} & \textbf{(mW)} & \\
+ & \textbf{(ns)} & \textbf{(ns)} & \textbf{($\mu\text{m}^2$)} & \textbf{(mW)} & \\
 \hline
-250,0 MHz (Base) & 250,0 & 4,000 & +0,0001 / 0 & 84.598,206 & 5,5978 & Ngưỡng $F_{\max}$ tổng hợp \\
-200,0 MHz (Base) & 200,0 & 5,000 & +0,0009 / 0 & 83.267,296 & 4,3985 & Không vi phạm setup \\
-150,0 MHz (Base) & 150,0 & 6,667 & +0,0182 / 0 & 82.377,754 & 3,2434 & Không vi phạm setup \\
-100,0 MHz (Base) & 100,0 & 10,000 & +1,3154 / 0 & 81.852,442 & 2,1639 & 19.257 leaf / 4.895 seq \\
+\texttt{run\_250.0MHz} (Base) & 4,000 & +0,0001 / 0 & 84.598,206 & 5,5978 & Ngưỡng đóng kín tổng hợp ($250\text{ MHz}$) \\
+\texttt{run\_200.0MHz} (Base) & 5,000 & +0,0009 / 0 & 83.267,296 & 4,3985 & Không vi phạm setup ($200\text{ MHz}$) \\
+\texttt{run\_150.0MHz}* (Base) & 6,667 & +0,0182 / 0 & 82.377,754 & 3,2434 & Không vi phạm setup ($T=6{,}667\text{ ns}$) \\
+\texttt{run\_100.0MHz} (Base) & 10,000 & +1,3154 / 0 & 81.852,442 & 2,1639 & 19.257 leaf / 4.895 seq ($100\text{ MHz}$) \\
 \rowcolor{passgreen!10}
-\textbf{100,0 MHz (ICG)} & \textbf{100,0} & \textbf{10,000} & \textbf{+0,3001 / 0} & \textbf{74.051,080} & \textbf{0,6488} & \textbf{$-9{,}53\%$ Area, $-70{,}02\%$ Power}; 161 ICG khóa 4.611/4.892 FFs ($94{,}26\%$), tiết kiệm $78{,}88\%$ toggle \\
+\textbf{\texttt{run\_100.0MHz\_icg} (ICG)} & 10,000 & +0,3001 / 0 & 74.051,080 & 0,6488 & $-9{,}53\%$ Area, $-70{,}02\%$ Power; 161 ICG khóa 4.611/4.892 FFs ($94{,}26\%$), tiết kiệm $78{,}88\%$ toggle \\
 \hline
 \end{tabularx}
+\par\vspace{2pt}\noindent\raggedright\scriptsize\textbf{Ghi chú:} (*) Nhãn \texttt{run\_150.0MHz} đặt ràng buộc SDC \texttt{-period 6.667} (báo cáo \texttt{qor.rpt} ghi \texttt{clk 6667.0 ps}, tương ứng chính xác $149{,}9925\text{ MHz}$); các mốc $250 / 200 / 100\text{ MHz}$ khớp chính xác chu kỳ $4{,}000 / 5{,}000 / 10{,}000\text{ ns}$. Công suất hiển thị lấy $4$ chữ số thập phân từ \texttt{power.rpt} (bản ICG là $0{,}648751\text{ mW}$).
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}
 \begin{axis}[
@@ -48,182 +59,232 @@
   ybar=4pt,
   bar width=22pt,
   ylabel={\textbf{Công suất ước lượng Genus (mW)}},
-  symbolic x coords={250M Base, 200M Base, 150M Base, 100M Base, 100M ICG},
+  symbolic x coords={250M Base, 200M Base, 150M* Base, 100M Base, 100M ICG},
   xtick=data,
   ymin=0, ymax=6.6,
   ymajorgrids=true,
   grid style={dashed, gray!40},
   nodes near coords,
-  nodes near coords style={font=\footnotesize\bfseries, /pgf/number format/fixed, /pgf/number format/precision=3},
+  nodes near coords style={font=\footnotesize\bfseries, /pgf/number format/fixed, /pgf/number format/precision=4},
   enlarge x limits=0.14,
   tick label style={font=\small}
 ]
   \addplot[fill=black!35, draw=black] coordinates {
-    (250M Base, 5.5978)
-    (200M Base, 4.3985)
-    (150M Base, 3.2434)
-    (100M Base, 2.1639)
-    (100M ICG,  0.6488)
+    (250M Base,  5.5978)
+    (200M Base,  4.3985)
+    (150M* Base, 3.2434)
+    (100M Base,  2.1639)
+    (100M ICG,   0.6488)
   };
 \end{axis}
 \end{tikzpicture}
-\caption{Biểu đồ công suất tổng hợp Genus trên 5 kịch bản tần số.}
+\caption{Biểu đồ công suất tổng hợp theo 5 kịch bản trên Genus}
 \label{fig:genus_power}
 \end{figure}
 
-Dựa vào biểu đồ trên, công suất ước lượng giảm tuyến tính theo tần số trên $4$ kịch bản không ICG ($250 \to 100\text{ MHz}$), rồi hạ đột ngột thêm \textbf{$70{,}02\%$} xuống còn \textbf{$0{,}6488\text{ mW}$} khi bật ICG Clock Gating tại $100\text{ MHz}$ (số liệu chi tiết từng điểm tại Bảng~\ref{tab:genus_sweep}). Báo cáo clock gating của Genus xác nhận $161$ cell \texttt{TLATNTSCAX*} khóa xung cho $94{,}26\%$ flip-flop (tổng \texttt{Sequential Instance Count} gồm $4.895 = 4.893$ DFF + $2$ SRAM ở bản Base và $5.055 = 4.892$ DFF + $161$ ICG + $2$ SRAM ở bản ICG). Đáng lưu ý, Setup WNS tại $100\text{ MHz}$ giảm từ $+1{,}3154\text{ ns}$ xuống $+0{,}3001\text{ ns}$ không phải do tắc nghẽn nhánh enable (nhóm \texttt{cg\_enable\_group\_clk} vẫn dư tới $+5{,}4241\text{ ns}$ theo báo cáo QoR). Khi bật tối ưu công suất ICG, Genus đánh đổi phần dự phòng thời gian dư thừa sang chọn các cổng kích thước nhỏ hơn (\texttt{DFFRX1}, \texttt{AND2X1}, \texttt{INVX1}) và thay thế bộ ghép kênh hồi tiếp giữ dữ liệu 2-vào-1 bằng $161$ cell ICG dùng chung. Nhờ đó, diện tích cell đồng thời giảm \textbf{$9{,}53\%$} mà vẫn đóng dương gọn tại $10{,}0\text{ ns}$.
+Từ biểu đồ tại Hình~\ref{fig:genus_power}, công suất ước lượng giảm tuyến tính theo tần số trên $4$ kịch bản không ICG ($250 \to 100\text{ MHz}$), rồi hạ đột ngột thêm $70{,}02\%$ xuống còn $0{,}6488\text{ mW}$ khi bật ICG Clock Gating tại $100\text{ MHz}$ (số liệu chi tiết từng điểm tại Bảng~\ref{tab:genus_sweep} và bằng chứng lệnh chạy kèm log gốc tại Hình~\ref{fig:log_step1_genus}). Báo cáo clock gating của Genus xác nhận $161$ cell \texttt{TLATNTSCAX*} khóa xung cho $94{,}26\%$ flip-flop (tổng \texttt{Sequential Instance Count} gồm $4.895 = 4.893$ DFF + $2$ SRAM ở bản Base và $5.055 = 4.892$ DFF + $161$ ICG + $2$ SRAM ở bản ICG). Đáng lưu ý, Setup WNS tại $100\text{ MHz}$ giảm từ $+1{,}3154\text{ ns}$ xuống $+0{,}3001\text{ ns}$ không phải do tắc nghẽn nhánh enable (nhóm \texttt{cg\_enable\_group\_clk} vẫn dư tới $+5{,}4241\text{ ns}$ theo báo cáo QoR). Khi bật tối ưu công suất ICG, Genus đánh đổi phần dự phòng thời gian dư thừa sang chọn các cổng kích thước nhỏ hơn (\texttt{DFFRX1}, \texttt{AND2X1}, \texttt{INVX1}) và thay thế bộ ghép kênh hồi tiếp giữ dữ liệu 2-vào-1 bằng $161$ cell ICG dùng chung. Nhờ đó, diện tích cell đồng thời giảm $9{,}53\%$ mà vẫn đóng dương gọn tại $10{,}000\text{ ns}$.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{log_step1_genus_syn_icg_kitty.png}
+\caption{Câu lệnh chạy Genus 21.10 và log QoR, Clock Gating (ICG) trên máy chủ \texttt{vm1}}
+\label{fig:log_step1_genus}
+\end{figure}
 
 \section{Quy trình Thiết kế Vật lý Từng Bước (2-Corner MMMC trên Cadence Innovus 21.19)}
 
-Kịch bản \texttt{scripts/soc.view} và \texttt{scripts/run\_innovus\_soc.tcl} thiết lập môi trường phân tích \textbf{MMMC 2 góc công nghệ PVT thực tế}:
+Kịch bản \texttt{scripts/soc.view} và \texttt{scripts/run\_innovus\_soc.tcl} thiết lập môi trường phân tích MMMC 2 góc công nghệ PVT thực tế:
 \begin{itemize}[leftmargin=1.2cm, itemsep=2pt]
-  \item \textbf{\texttt{view\_setup}:} Thư viện \texttt{slow\_vdd1v0} ($0{,}9\text{ V}, 125^\circ\text{C}$) kết hợp \texttt{rc\_worst} ($T=125^\circ\text{C}$) để đóng kín đường trễ dài nhất (\textit{Setup}).
-  \item \textbf{\texttt{view\_hold}:} Thư viện \texttt{fast\_vdd1v0} ($1{,}1\text{ V}, 0^\circ\text{C}$) kết hợp \texttt{rc\_best} ($T=0^\circ\text{C}$) để triệt tiêu lỗi tranh chấp đường ngắn (\textit{Hold}).
+  \item \textbf{\texttt{view\_setup}:} Thư viện \texttt{slow\_vdd1v0} ($0{,}9\text{ V}, 125^\circ\text{C}$) kết hợp \texttt{rc\_worst} ($T=125^\circ\text{C}$) để đóng kín đường trễ dài nhất (Setup).
+  \item \textbf{\texttt{view\_hold}:} Thư viện \texttt{fast\_vdd1v0} ($1{,}1\text{ V}, 0^\circ\text{C}$) kết hợp \texttt{rc\_best} ($T=0^\circ\text{C}$) để triệt tiêu lỗi tranh chấp đường ngắn (Hold).
   \item \textbf{Chế độ Sign-off:} Kích hoạt đồng thời \texttt{setAnalysisMode -analysisType onChipVariation -cppr both} và động cơ tính trễ xuyên nhiễu \texttt{setDelayCalMode -engine aae -SIAware true}.
 \end{itemize}
 
 Quy trình PnR 7 bước trong \texttt{run\_innovus\_soc.tcl} và \texttt{eco\_fp6\_golden.tcl} được thực thi tuần tự kèm tiêu chí kiểm soát thành công tại từng mốc. Theo quy ước chung của luồng, sau mỗi chặng từ Bước~1 đến Bước~5, Innovus tự động lưu cơ sở dữ liệu checkpoint (\texttt{saveDesign}) tương ứng với từng giai đoạn (Floorplan, Powerplan, Placement, CTS và Post-Route) để phục vụ hồi phục nhanh và chỉnh sửa ECO:
 \begin{enumerate}[leftmargin=1.15cm, itemsep=3pt]
-  \item \textbf{Bước 1 -- Khởi tạo thiết kế và Quy hoạch mặt bằng đa Macro (\texttt{init\_design} và \texttt{floorPlan}):} Nạp netlist sau tổng hợp, 3 tệp hình học LEF (\texttt{gsclib045\_tech.lef}, \texttt{gsclib045\_macro.lef}, \texttt{sram\_2k\_macro.lef}) và \texttt{scripts/soc.view}. Khởi tạo mặt bằng theo \texttt{floorPlan -site CoreSite -r 1.0 \$TARGET\_UTIL 15 15 15 15} (tỉ lệ vuông $1{:}1$, lề nguồn $15\ \mu\text{m}$ bốn cạnh). Đặt đối xứng $2$ Hard Macro \texttt{sram\_2k\_macro} ($80 \times 100\ \mu\text{m}$, tổng $16.000\ \mu\text{m}^2$, chân tín hiệu \texttt{Metal3} ở cạnh dưới) tại góc trên-trái (\texttt{u\_isram\_ctrl}) và góc trên-phải (\texttt{u\_dsram\_ctrl}), bắt lưới \texttt{CoreSite} ($0{,}2 \times 1{,}71\ \mu\text{m}$), cố định hướng \texttt{R0 -fixed}, bọc vùng đệm \texttt{addHaloToBlock 8 8 8 8} và vùng cấm đặt cứng trong thân macro. Rải đều các chân I/O trên \texttt{Metal3} ở cả 4 cạnh bằng \texttt{editPin} (trái: clock/reset/UART/WDT; trên: \texttt{i\_gpio\_in}; phải: \texttt{o\_gpio\_out/oe}; dưới: SPI). \textit{Dấu hiệu thành công:} $2/2$ macro không chồng lấn, mở rộng hành lang trung tâm cho \texttt{soc\_bus}.
-  \item \textbf{Bước 2 -- Quy hoạch mạng phân phối nguồn PDN (\texttt{addRing}, \texttt{addStripe}, \texttt{sroute}):} Nối lưới toàn cục \texttt{VDD/VSS} bằng \texttt{globalNetConnect}, dựng \textbf{Core Rings} trên 2 lớp kim loại dày nhất (\texttt{Metal11} ngang / \texttt{Metal10} dọc, rộng $3{,}0\ \mu\text{m}$, giãn cách $1{,}5\ \mu\text{m}$, offset $2{,}0\ \mu\text{m}$) và dựng \textbf{Block Rings} riêng quanh từng SRAM macro (\texttt{Metal5} ngang / \texttt{Metal6} dọc, rộng $2{,}0\ \mu\text{m}$). Sau đó trải lưới \textbf{Power Stripes} trực giao (\texttt{Metal8} dọc / \texttt{Metal9} ngang, rộng $1{,}0\ \mu\text{m}$, chu kỳ bước $25{,}0\ \mu\text{m}$) và nối ray nguồn xuống chân stdcell/macro bằng \texttt{sroute -corePinTarget firstAfterRowEnd}. \textit{Dấu hiệu thành công:} \texttt{verifyConnectivity -type special} và \texttt{verify\_drc} trên PDN đạt \textbf{$0$ lỗi}.
-  \item \textbf{Bước 3 -- Đặt linh kiện và Tối ưu tiền CTS (\texttt{place\_opt\_design}):} Bật đồng thời chế độ tối ưu tắc nghẽn (\texttt{place\_global\_cong\_effort high}) và thời gian (\texttt{place\_global\_timing\_effort high}) rồi chạy \texttt{place\_opt\_design}. \textit{Dấu hiệu thành công:} \texttt{checkPlace} ghi nhận $0$ unplaced / $0$ overlap, \texttt{reportCongestion} đạt $0{,}00\%\text{ H/V}$ overflow, và \texttt{timeDesign -preCTS} có Setup dương ($+0{,}013\text{ ns}$ trên \texttt{FP6}).
-  \item \textbf{Bước 4 -- Tổng hợp cây xung nhịp CCOpt (\texttt{ccopt\_design}):} Thiết lập mục tiêu \texttt{target\_skew 0.08} và \texttt{target\_max\_trans 0.12} cho nhánh trục, sinh đặc tả cây xung bằng \texttt{create\_ccopt\_clock\_tree\_spec}, chạy \texttt{ccopt\_design} tiếp nối tối ưu hậu CTS (\texttt{optDesign -postCTS} và \texttt{-hold}). \textit{Dấu hiệu thành công:} Toàn bộ $4.894$ sink có ràng buộc ($0$ unconstrained), Skew cân bằng chặt ($0{,}119\text{ ns}$ Slow / $0{,}046\text{ ns}$ Fast trên \texttt{FP6}), Setup dương ($+0{,}041\text{ ns}$).
+  \item \textbf{Bước 1 -- Khởi tạo thiết kế và Quy hoạch mặt bằng đa Macro (\texttt{init\_design} và \texttt{floorPlan}):} Nạp netlist sau tổng hợp, 3 tệp hình học LEF (\texttt{gsclib045\_tech.lef}, \texttt{gsclib045\_macro.lef}, \texttt{sram\_2k\_macro.lef}) và \texttt{scripts/soc.view}. Khởi tạo mặt bằng theo \texttt{floorPlan -site CoreSite -r 1.0 \$TARGET\_UTIL 15 15 15 15} (tỉ lệ vuông $1{:}1$, lề nguồn $15\ \mu\text{m}$ bốn cạnh). Đặt đối xứng $2$ Hard Macro \texttt{sram\_2k\_macro} ($80 \times 100\ \mu\text{m}$, tổng $16.000\ \mu\text{m}^2$, chân tín hiệu \texttt{Metal3} ở cạnh dưới) tại góc trên-trái (\texttt{u\_isram\_ctrl}) và góc trên-phải (\texttt{u\_dsram\_ctrl}), bắt lưới \texttt{CoreSite} ($0{,}2 \times 1{,}71\ \mu\text{m}$), cố định hướng \texttt{R0 -fixed}, bọc vùng đệm \texttt{addHaloToBlock 8 8 8 8} và vùng cấm đặt cứng trong thân macro. Rải đều các chân I/O trên \texttt{Metal3} ở cả 4 cạnh bằng \texttt{editPin} (trái: clock/reset/UART/WDT; trên: \texttt{i\_gpio\_in}; phải: \texttt{o\_gpio\_out/oe}; dưới: SPI). Dấu hiệu thành công: $2/2$ macro không chồng lấn, mở rộng hành lang trung tâm cho \texttt{soc\_bus}.
+  \item \textbf{Bước 2 -- Quy hoạch mạng phân phối nguồn PDN (\texttt{addRing}, \texttt{addStripe}, \texttt{sroute}):} Nối lưới toàn cục \texttt{VDD/VSS} bằng \texttt{globalNetConnect}, dựng Core Rings trên 2 lớp kim loại dày nhất (\texttt{Metal11} ngang / \texttt{Metal10} dọc, rộng $3{,}0\ \mu\text{m}$, giãn cách $1{,}5\ \mu\text{m}$, offset $2{,}0\ \mu\text{m}$) và dựng Block Rings riêng quanh từng SRAM macro (\texttt{Metal5} ngang / \texttt{Metal6} dọc, rộng $2{,}0\ \mu\text{m}$). Sau đó trải lưới Power Stripes trực giao (\texttt{Metal8} dọc / \texttt{Metal9} ngang, rộng $1{,}0\ \mu\text{m}$, chu kỳ bước $25{,}0\ \mu\text{m}$) và nối ray nguồn xuống chân stdcell/macro bằng \texttt{sroute -corePinTarget firstAfterRowEnd}. Dấu hiệu thành công: \texttt{verifyConnectivity -type special} và \texttt{verify\_drc} trên PDN đạt $0$ lỗi.
+  \item \textbf{Bước 3 -- Đặt linh kiện và Tối ưu tiền CTS (\texttt{place\_opt\_design}):} Bật đồng thời chế độ tối ưu tắc nghẽn (\texttt{place\_global\_cong\_effort high}) và thời gian (\texttt{place\_global\_timing\_effort high}) rồi chạy \texttt{place\_opt\_design}. Dấu hiệu thành công: \texttt{checkPlace} ghi nhận $0$ unplaced / $0$ overlap, \texttt{reportCongestion} đạt $0{,}00\%\text{ H/V}$ overflow, và \texttt{timeDesign -preCTS} có Setup dương ($+0{,}013\text{ ns}$ trên FP6).
+  \item \textbf{Bước 4 -- Tổng hợp cây xung nhịp CCOpt (\texttt{ccopt\_design}):} Thiết lập mục tiêu \texttt{target\_skew 0.08} và \texttt{target\_max\_trans 0.12} cho nhánh trục, sinh đặc tả cây xung bằng \texttt{create\_ccopt\_clock\_tree\_spec}, chạy \texttt{ccopt\_design} tiếp nối tối ưu hậu CTS (\texttt{optDesign -postCTS} và \texttt{-hold}). Dấu hiệu thành công: Toàn bộ $4.894$ sink có ràng buộc ($0$ unconstrained), Skew cân bằng chặt ($0{,}119\text{ ns}$ Slow / $0{,}046\text{ ns}$ Fast trên FP6), Setup dương ($+0{,}041\text{ ns}$).
   \item \textbf{Bước 5 -- Định tuyến chi tiết NanoRoute và Hậu định tuyến (\texttt{routeDesign}):} Bật đồng thời \texttt{routeWithTimingDriven}, \texttt{routeWithSiDriven} (effort \texttt{high}), tự động sửa Antenna (\texttt{drouteFixAntenna true}) trên 11 lớp kim loại GPDK45, chạy \texttt{routeDesign} rồi \texttt{optDesign -postRoute} cho Setup/Hold/DRV; xuất netlist không filler (\texttt{soc\_top\_pnr\_lec.v}), chèn dãy \texttt{FILL64..FILL1} và chạy \texttt{ecoRoute -fix\_drc}.
-  \item \textbf{Bước 6 -- Chỉnh sửa ECO hậu định tuyến (\texttt{scripts/eco\_fp6\_golden.tcl}):} Trước ECO, cấu hình \texttt{FP6\_icg\_u65} chỉ còn lệch $-0{,}003\text{ ns}$ ($3\text{ ps}$) trên đúng $1$ path Setup và $1$ lỗi \texttt{ParallelRunLength Spacing} trên \texttt{Metal1} tại $(331{,}54;\ 226{,}15)$. Kịch bản ECO khôi phục cơ sở dữ liệu Post-Route, gỡ filler, chạy tuần tự \texttt{optDesign -postRoute -drv / -setup / -hold}, đổi via kép (\texttt{multiCut}) + \texttt{ecoRoute -fix\_drc}, xuất lại netlist sạch không filler cho LEC/GLS, chèn lại \texttt{FILL64..FILL1} kèm \texttt{ecoRoute -fix\_drc}. \textit{Dấu hiệu thành công:} \textbf{$0$ DRC / $0$ Antenna / $0$ Connectivity}, \textbf{Setup $\text{WNS}=+0{,}034\text{ ns}$}, \textbf{Hold $\text{WNS}=+0{,}142\text{ ns}$}.
-  \item \textbf{Bước 7 -- Trích xuất ký sinh RC, STA Sign-off và Xuất GDSII:} Chạy \texttt{extractRC -effortLevel low} (tương thích GPDK45), xuất \texttt{soc\_top.spef}, \texttt{soc\_top.sdf}, \texttt{soc\_top\_final.def}, \texttt{soc\_top\_final\_pr.v} (gồm filler) và mặt nạ bố cục \texttt{soc\_top.gds} qua \texttt{streamOut -units 2000}; chạy \texttt{timeDesign -postRoute} Setup/Hold 2-Corner OCV+CPPR+SI và \texttt{report\_power}.
+  \item \textbf{Bước 6 -- Chỉnh sửa ECO hậu định tuyến (\texttt{eco\_fp6\_golden.tcl} và \texttt{eco\_fp6\_eco4.tcl}):} Trước ECO, cấu hình FP6 (kịch bản Floorplan thứ 6 bật ICG ở mật độ $65\%$, đối chiếu 7 kịch bản ở Mục~\ref{sec:area_power_sweep}) còn lệch $-0{,}003\text{ ns}$ ($3\text{ ps}$) trên $1$ path Setup và $1$ lỗi \texttt{ParallelRunLength Spacing} trên \texttt{Metal1} tại $(331{,}54;\ 226{,}15)$. Vòng ECO1 (\texttt{eco\_fp6\_golden.tcl}, tag \texttt{FP6\_icg\_u65}) đóng sạch $3\text{ ps}$ Setup ($+0{,}034\text{ ns}$), Hold $+0{,}142\text{ ns}$ và $0$ DRC/Antenna/Connectivity nhưng vẫn còn $42$ net datapath vượt \texttt{max\_\allowbreak transition} $0{,}280\text{ ns}$. Tiếp đó, vòng \textbf{ECO4 (\texttt{scripts/\allowbreak eco\_fp6\_eco4.tcl}, tag \texttt{FP6\_icg\_eco4})} đặt buffer \texttt{BUFX2} đúng hàng \texttt{CoreSiteDouble} (\texttt{R0}) bằng kỹ thuật tìm slot filler trực tiếp kết hợp dồn filler 1D cùng hàng không gọi \texttt{ecoPlace} và định tuyến lại bằng \texttt{ecoRoute} (phân tích chi tiết tại Mục~\ref{sec:eco_methodology}). Dấu hiệu thành công: $0$ \texttt{max\_\allowbreak transition} ($\le 0{,}280\text{ ns}$), $0$ \texttt{max\_cap}, $0$ \texttt{checkPlace}, $0$ DRC / $0$ Antenna / $0$ Connectivity, Setup $\text{WNS}=+0{,}032\text{ ns}$, Hold $\text{WNS}=+0{,}142\text{ ns}$.
+  \item \textbf{Bước 7 -- Trích xuất ký sinh RC, STA Sign-off và Xuất GDSII:} Chạy lệnh \texttt{extractRC} với tùy chọn \texttt{-effortLevel low} (tương thích GPDK45), xuất \texttt{soc\_top.spef}, \texttt{soc\_top.sdf}, \texttt{soc\_top\_final.def}, \texttt{soc\_top\_\allowbreak final\_pr.v} (gồm filler), \texttt{soc\_top\_\allowbreak pnr\_lec.v} (không filler), cặp SDC đồng bộ hậu CTS (\texttt{soc\_postcts\_\allowbreak \{setup,hold\}.sdc}) và mặt nạ bố cục \texttt{soc\_top.gds} qua \texttt{streamOut -units 2000}; chạy \texttt{timeDesign -postRoute} Setup/Hold 2-Corner OCV+CPPR+SI và \texttt{report\_power}.
 \end{enumerate}
 
 \section{Tiến độ Hội tụ Từng Chặng PnR và Kiểm định Cây Xung nhịp -- Layout}
 
-Bảng~\ref{tab:fp6_stage_progression} theo dõi định lượng sự hội tụ Timing, mật độ và tình trạng sạch lỗi vật lý qua 5 chặng PnR của bản tối ưu \texttt{FP6\_icg\_u65}, còn Bảng~\ref{tab:fp6_clock_dag_audit} kiểm kê chi tiết cấu trúc cây xung nhịp CCOpt và kết quả kiểm định sạch lỗi hình học/kết nối/antenna.
+Để đánh giá tính ổn định của quy trình thiết kế vật lý tại tần số mục tiêu $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$), nhóm theo dõi diễn biến hội tụ định thời, mật độ tế bào và tình trạng lỗi vật lý xuyên suốt $6$ chặng của cấu hình tối ưu FP6 tới bản chốt \texttt{FP6\_icg\_eco4} (Bảng~\ref{tab:fp6_stage_progression}), sau đó kiểm kê chi tiết cấu trúc cây xung nhịp CCOpt cùng kết quả kiểm định sạch lỗi layout (Bảng~\ref{tab:fp6_clock_dag_audit}).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Tiến độ hội tụ qua 5 chặng PnR của cấu hình tối ưu \texttt{FP6\_icg\_u65} tại $100\text{ MHz}$.}
+\caption{Tiến độ hội tụ qua 6 chặng PnR đến Sign-off \texttt{FP6\_icg\_eco4} tại $100\text{ MHz}$}
 \label{tab:fp6_stage_progression}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.22}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{|l|c|c|c|c|c|l|}
+\begin{tabularx}{\linewidth}{|l|c|c|c|c|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{uitlight}
-\textbf{Chặng PnR (\texttt{FP6\_icg\_u65})} & \textbf{Setup WNS/TNS (ns)} & \textbf{Fail Paths} & \textbf{Hold WNS (ns)} & \textbf{Row Dens.} & \textbf{DRC / DRV} & \textbf{Ghi chú xác thực từ log} \\
+\textbf{Chặng PnR} & \makecell{\textbf{Setup WNS/TNS}\\\textbf{(ns, fail)}} & \makecell{\textbf{Hold WNS}\\\textbf{(ns, fail)}} & \makecell{\textbf{Row}\\\textbf{Dens.}} & \textbf{DRC / DRV} & \textbf{Ghi chú xác thực} \\
 \hline
-1. Floorplan và PDN & -- & -- & -- & -- & 0 PDN DRC & $2\times$ SRAM Halo $8\ \mu\text{m}$; Overflow $0{,}00\%\text{ H/V}$ \\
-2. Pre-CTS Placement & $+0{,}013 / 0{,}000$ & 0 / 5.633 & Ideal Clock & 70,32\% & 0 MaxCap/Tran & \texttt{checkPlace}: 0 unplaced, 0 overlap \\
-3. Post-CTS (CCOpt) & $+0{,}041 / 0{,}000$ & 0 / 5.633 & $-0{,}000$ (1 path) & 73,19\% & 0 MaxCap/Tran & Skew $0{,}119\text{ ns}$ (Slow) / $0{,}046\text{ ns}$ (Fast) \\
+1. Floorplan \& PDN & -- & -- & -- & 0 PDN DRC & $2\times$ SRAM Halo $8\ \mu\text{m}$; Overflow $0{,}00\%\text{ H/V}$ \\
+2. Pre-CTS Place & $+0{,}013 / 0{,}000$ (0) & Ideal & 70,32\% & 0 MaxCap/Tran & \texttt{checkPlace}: 0 unplaced, 0 overlap \\
+3. Post-CTS (CCOpt) & $+0{,}041 / 0{,}000$ (0) & $-0{,}000$ (1) & 73,19\% & 0 MaxCap/Tran & Skew $0{,}119\text{ ns}$ (Slow) / $0{,}046\text{ ns}$ (Fast) \\
 \rowcolor{warnamber!10}
-4. Post-Route (Pre-ECO) & $-0{,}003 / -0{,}003$ & 1 / 5.633 & $+0{,}141$ (0 fail) & 73,89\% & 1 Metal1 DRC & Lệch $3\text{ ps}$ Setup và 1 \texttt{ParallelRunLength} M1 \\
+4. Post-Route (Pre-ECO) & $-0{,}003 / -0{,}003$ (1) & $+0{,}141$ (0) & 73,89\% & 1 M1 DRC & Lệch $3\text{ ps}$ Setup; 1 lỗi spacing M1 \\
+5. Post-ECO1 (\texttt{u65}) & $+0{,}034 / 0{,}000$ (0) & $+0{,}142$ (0) & 74,08\% & 0 DRC; 42 tran & Đóng Setup/DRC; còn 42 net \texttt{max\_tran} \\
 \rowcolor{passgreen!12}
-\textbf{5. Sign-off (Post-ECO)} & $\mathbf{+0{,}034 / 0{,}000}$ & \textbf{0 / 5.633} & $\mathbf{+0{,}142}$ \textbf{(0 fail)} & \textbf{74,08\% (100\%*)} & \textbf{0 DRC/Ant/Conn} & \texttt{eco\_fp6\_golden.tcl} + \texttt{FILL64..FILL1} sạch 100\% \\
+\textbf{6. Sign-off (\texttt{eco4})} & $+0{,}032 / 0{,}000$ (0) & $+0{,}142$ (0) & 74,116\%* & 0 DRC/Tran & ECO4 slot filler + dồn 1D; 0 \texttt{max\_tran}, 0 \texttt{max\_cap} \\
 \hline
-\end{tabular}%
-}
+\end{tabularx}
 \vspace{2pt}
-\par\raggedright\scriptsize\textit{Ghi chú:} (*) Cột \textbf{Row Dens.} theo định nghĩa \texttt{checkPlace} bằng diện tích StdCells hoạt động chia diện tích hàng khả dụng sau khi trừ Macro và Halo ($67.817{,}92 / 91.544{,}85 = 74{,}08\%$, đạt $100{,}00\%$ sau khi chèn $20.430$ Filler \texttt{FILL64..FILL1}); trị số này tương đương chính xác với \textbf{Core Density \#2 $= 73{,}40\%$} ($[67.817{,}92 + 16.000] / 114.198{,}93$) trong báo cáo tổng hợp thiết kế Innovus dùng ở Bảng~\ref{tab:area_power_7pts}.
+\par\raggedright\scriptsize\textbf{Ghi chú:} Tổng số đường định thời kiểm tra là $5.633$ path; số trong ngoặc ở cột Setup và Hold là số đường vi phạm. (*) Cột Row Dens. theo \texttt{checkPlace} là diện tích StdCells hoạt động chia diện tích hàng khả dụng sau khi trừ Macro và Halo ($67.849{,}722 / 91.544{,}850 = 74{,}116\%$, đạt $100{,}00\%$ sau khi chèn $20.334$ cell Filler), tương ứng với Core Density \#2 $= 73{,}424\%$ ở Bảng~\ref{tab:area_power_7pts}. Tại chặng 6 (\texttt{FP6\_icg\_eco4}), thiết kế đạt $0$ \texttt{max\_cap}, $0$ \texttt{max\_transition} ($\le 0{,}280\text{ ns}$) và $0$ \texttt{max\_length} (chi tiết ECO4 xem Mục~\ref{sec:eco_methodology}, giới hạn PDK xem Mục~\ref{sec:drv_limits}).
 \end{table}
 
-\begin{table}[H]
+Từ tiến độ hội tụ ở Bảng~\ref{tab:fp6_stage_progression}, diễn biến của cấu hình FP6 qua từng chặng thể hiện rõ các đặc trưng vật lý của dòng chảy PnR:
+\begin{itemize}[leftmargin=1.15cm, itemsep=2pt]
+  \item \textbf{Từ Pre-CTS sang Post-CTS:} Khi tổng hợp cây xung nhịp bằng CCOpt, Setup WNS cải thiện từ $+0{,}013\text{ ns}$ lên $+0{,}041\text{ ns}$ ($0/5.633$ đường vi phạm) nhờ cơ chế tối ưu đồng thời nhánh xung nhịp và datapath. Song song đó, mật độ đặt hàng tăng $+2{,}87\%$ (từ $70{,}32\%$ lên $73{,}19\%$) do chèn thêm $196$ buffer cây xung nhịp và định cỡ lại cổng logic; chỉ còn $1$ đường Hold chạm sát biên ($-0{,}000\text{ ns}$).
+  \item \textbf{Biến động khi chuyển sang Post-Route (Pre-ECO) và vòng ECO1:} Sau khi NanoRoute đi dây chi tiết và nạp mô hình ký sinh RC kèm xuyên nhiễu SI thực tế, toàn bộ lỗi Hold được đóng sạch ($+0{,}141\text{ ns}$), nhưng đường tới hạn Setup tụt nhẹ xuống $-0{,}003\text{ ns}$ trên $1/5.633$ đường và phát sinh $1$ lỗi khoảng cách \texttt{ParallelRunLength} trên lớp \texttt{Metal1}. Vòng ECO1 (\texttt{eco\_fp6\_golden.tcl}, tag \texttt{FP6\_icg\_u65}) khắc phục dứt điểm Setup ($+0{,}034\text{ ns}$) và DRC ($0$ lỗi), song để lại $42$ net datapath vượt giới hạn \texttt{max\_transition} $0{,}280\text{ ns}$ trong vùng RegFile mật độ cao.
+  \item \textbf{Đóng kín toàn diện tại chặng Sign-off (\texttt{FP6\_icg\_eco4}):} Vòng ECO4 (\texttt{scripts/\allowbreak eco\_fp6\_\allowbreak eco4.tcl}) xử lý triệt để cả $42/42$ net vi phạm sườn chuyển mạch về $0 (0)$ mà chỉ thêm $16$ phần tử hoạt động ($22.067 \to 22.083$), giữ vững Setup $+0{,}032\text{ ns}$, Hold $+0{,}142\text{ ns}$ ($0/5.633$ vi phạm trên Innovus 2-Corner), $0$ \texttt{checkPlace}, $0$ DRC / Antenna / Connectivity, mật độ hàng $74{,}116\%$ (lấp kín $100{,}00\%$ bằng $20.334$ cell Filler) và thậm chí rút ngắn tổng chiều dài dây thêm $51{,}1\ \mu\text{m}$.
+\end{itemize}
+
+\begin{table}[htbp]
 \centering
-\caption{Kiểm kê cây xung nhịp CCOpt và kiểm định sạch lỗi Layout (\texttt{FP6\_icg\_u65}).}
+\caption{Thông số cây xung nhịp CCOpt và kết quả kiểm định layout cấu hình \texttt{FP6\_icg\_eco4}}
 \label{tab:fp6_clock_dag_audit}
 \footnotesize
-\renewcommand{\arraystretch}{1.22}
-\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{3.35cm}|>{\raggedright\arraybackslash}X||>{\raggedright\arraybackslash}p{3.15cm}|>{\raggedright\arraybackslash}X|}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{|l|>{\raggedright\arraybackslash}p{4.1cm}|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{uitlight}
-\textbf{Thông số cây xung (CTS)} & \textbf{Giá trị đo thực tế} & \textbf{Kiểm định Layout} & \textbf{Kết quả \texttt{FP6\_icg\_u65}} \\
+\textbf{Nhóm kiểm định} & \textbf{Hạng mục / Thông số} & \textbf{Kết quả đo thực tế trên \texttt{FP6\_icg\_eco4}} \\
 \hline
-Clock Buf / Inv & $196$ Buf $\cdot$ $0$ Inv ($423{,}74\ \mu\text{m}^2$) & Placement (\texttt{checkPlace}) & Post-CTS: $21.911$ placed ($359$ fixed = $2$ SRAM + $196$ Buf + $161$ ICG); Post-ECO: $22.067$ active ($42.497$ gồm $20.430$ Filler), $0$ overlap \\
-Integrated Clock Gates & $161$ ICG \texttt{TLATNTSCAX*} ($1.645{,}70\ \mu\text{m}^2$) & Global Route Overflow & $0{,}00\%\text{ H} + 0{,}00\%\text{ V}$ (11 lớp M1--M11) \\
-Tổng Cells / Sinks & $357$ cells $\cdot$ $4.894$ sinks ($4.892$ DFF + $2$ SRAM CLK, $0$ unconstrained) & Geometry DRC (\texttt{verify\_drc}) & $1$ lỗi M1 (Pre-ECO) $\to$ \textcolor{passgreen}{\textbf{0 vi phạm (PASS)}} \\
-Slow Setup ($0{,}9\text{ V}/125^\circ\text{C}$) & Min $0{,}859$ $\cdot$ Max $0{,}978$ $\cdot$ \textbf{Skew $0{,}119\text{ ns}$} & Connectivity (\texttt{all/reg/PG}) & $0$ opens $\cdot$ $0$ shorts $\cdot$ $0$ warnings (\textcolor{passgreen}{\textbf{PASS}}) \\
-Fast Hold ($1{,}1\text{ V}/0^\circ\text{C}$) & Min $0{,}097$ $\cdot$ Max $0{,}144$ $\cdot$ \textbf{Skew $0{,}046\text{ ns}$} & Process Antenna (PAE) & \texttt{No Violations Found} ($0$ lỗi, \textcolor{passgreen}{\textbf{PASS}}) \\
+\multirow{5}{*}{\textbf{Cây xung nhịp (CTS)}} & Clock Buffer / Inverter & $196$ Buffer, $0$ Inverter (tổng diện tích $423{,}74\ \mu\text{m}^2$) \\
+ & Tế bào khóa xung (ICG) & $161$ cell \texttt{TLATNTSCAX*} (tổng diện tích $1.645{,}70\ \mu\text{m}^2$) \\
+ & Tổng phần tử và tải xung & $357$ phần tử cây xung; $4.894$ sinks ($4.892$ DFF + $2$ SRAM CLK, $0$ unconstrained) \\
+ & Độ trễ góc Slow ($0{,}9\text{ V}/125^\circ\text{C}$) & Min $0{,}859\text{ ns}$ $\cdot$ Max $0{,}978\text{ ns}$ $\cdot$ Skew $0{,}119\text{ ns}$ \\
+ & Độ trễ góc Fast ($1{,}1\text{ V}/0^\circ\text{C}$) & Min $0{,}097\text{ ns}$ $\cdot$ Max $0{,}144\text{ ns}$ $\cdot$ Skew $0{,}046\text{ ns}$ \\
+\hline
+\multirow{5}{*}{\textbf{Kiểm định Layout}} & Placement (\texttt{checkPlace}) & Post-CTS: $21.911$ placed ($359$ fixed = $2$ SRAM + $196$ Buf + $161$ ICG); Post-ECO4: $22.083$ active ($42.417$ gồm $20.334$ Filler, $230$ fixed), $0$ overlap, $100{,}00\%$ ($91.545/91.545$) \\
+ & Global Route Overflow & $0{,}00\%\text{ H} + 0{,}00\%\text{ V}$ trên $11$ lớp kim loại (\texttt{Metal1}--\texttt{Metal11}) \\
+ & Geometry DRC (\texttt{verify\_drc}) & $1$ lỗi \texttt{Metal1} (Pre-ECO) $\to$ \textcolor{passgreen}{\textbf{0 vi phạm (PASS)}} \\
+ & Connectivity (\texttt{all/reg/PG}) & $0$ opens $\cdot$ $0$ shorts $\cdot$ $0$ warnings (\textcolor{passgreen}{\textbf{PASS}}) \\
+ & Process Antenna (PAE) & \texttt{No Violations Found} -- $0$ lỗi (\textcolor{passgreen}{\textbf{PASS}}) \\
 \hline
 \end{tabularx}
 \end{table}
 
-\section{Giải thích Sự Phân bố theo Ba Góc nhìn: Vị trí Vật lý, Diện tích và Công suất (\texttt{FP6\_icg\_u65})}
+Kết quả kiểm kê tại Bảng~\ref{tab:fp6_clock_dag_audit} và bằng chứng lệnh chạy kèm log PDN/Placement/CTS trên máy chủ \texttt{vm1} (Hình~\ref{fig:log_step3_fp_cts}) xác nhận hai tiêu chí cốt lõi trước khi xuất GDSII:
+\begin{itemize}[leftmargin=1.15cm, itemsep=2pt]
+  \item \textbf{Chất lượng phân phối xung nhịp đa góc:} Mạng CCOpt gồm $196$ buffer và $161$ tế bào ICG phủ trọn toàn bộ $4.894$ chân nhận xung ($0$ unconstrained), giữ độ lệch pha Skew ở mức nhỏ ($0{,}119\text{ ns}$ ở góc Slow, bằng $1{,}19\%$ chu kỳ $10{,}000\text{ ns}$; và $0{,}046\text{ ns}$ ở góc Fast), tạo nền ổn định để đóng kín cả Setup lẫn Hold trên hai góc PVT.
+  \item \textbf{Độ sạch vật lý và định tuyến:} Toàn bộ $22.083$ phần tử hoạt động (và $42.417$ phần tử sau khi chèn $20.334$ Filler) hợp lệ $100\%$ không chồng lấn, định tuyến toàn cục không phát sinh tràn GCell ($0{,}00\%\text{ H/V}$) và vượt qua hoàn toàn cả ba phép kiểm định vật lý bắt buộc gồm hình học DRC, liên thông mạch và hiệu ứng Antenna.
+\end{itemize}
 
-Để đánh giá kết quả thiết kế vật lý của cấu hình tối ưu \texttt{FP6\_icg\_u65} ($100\text{ MHz}$), sự phân bố bên trong đế chip được phân tích theo \textbf{3 góc nhìn định lượng}: (1) vị trí vật lý các khối, cây xung nhịp và lớp kim loại trên Die, (2) phân bố diện tích (Area Breakdown) và (3) phân bố công suất tiêu thụ (Power Breakdown).
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{log_step3_innovus_fp_cts_kitty.png}
+\caption{Câu lệnh Innovus PnR và log kiểm định PDN, Congestion, CCOpt CTS trên \texttt{vm1}}
+\label{fig:log_step3_fp_cts}
+\end{figure}
+
+\section{Giải thích Sự Phân bố theo Ba Góc nhìn: Vị trí Vật lý, Diện tích và Công suất (FP6)}
+
+Để đánh giá kết quả thiết kế vật lý của cấu hình tối ưu FP6 ($100\text{ MHz}$), sự phân bố bên trong đế chip được phân tích theo 3 góc nhìn định lượng: (1) vị trí vật lý các khối, cây xung nhịp và lớp kim loại trên Die, (2) phân bố diện tích (Area Breakdown) và (3) phân bố công suất tiêu thụ (Power Breakdown).
 
 \subsection{Phân bố Vị trí Vật lý trên Die, Cây Xung nhịp và Lớp Kim loại}
-Quan sát trực tiếp các ảnh bố cục vật lý của bản \texttt{FP6\_icg\_u65} trên Cadence Innovus GUI (Hình~\ref{fig:fp6_modules} đến Hình~\ref{fig:fp6_routing_hero}), sự phân bố không gian trên đế chip $369{,}00 \times 366{,}89\ \mu\text{m}$ ($135.382{,}41\ \mu\text{m}^2$) phản ánh trực tiếp nguyên lý tối ưu theo đường tới hạn (\textit{timing-driven}) và rút ngắn tổng chiều dài dây (\textit{wirelength-driven}):
+Quan sát trực tiếp các ảnh bố cục vật lý của bản FP6 trên Cadence Innovus GUI (Hình~\ref{fig:fp6_modules} đến Hình~\ref{fig:fp6_routing_hero}), sự phân bố không gian trên đế chip $369{,}00 \times 366{,}89\ \mu\text{m}$ ($135.382{,}41\ \mu\text{m}^2$) phản ánh trực tiếp nguyên lý tối ưu theo đường tới hạn (timing-driven) và rút ngắn tổng chiều dài dây (wirelength-driven):
 
 \paragraph{1. Phân bố vị trí các phân hệ chức năng (Hình~\ref{fig:fp6_modules}):}
 \begin{itemize}[leftmargin=0.9cm, itemsep=1.5pt]
-  \item \textit{Hai Hard Macro SRAM (Hồng/Xám, $2 \times 8.000\ \mu\text{m}^2$):} Được neo cố định đối xứng ở góc trên-trái (\texttt{I-SRAM}) và góc trên-phải (\texttt{D-SRAM}) kèm Halo $8\ \mu\text{m}$, mở ra một hành lang thông thoáng ở chính giữa phía trên và toàn bộ nửa dưới lõi không bị chia cắt bởi macro.
-  \item \textit{Cụm điều phối trung tâm (\texttt{u\_bus} Tím $110$ cells, \texttt{u\_dma} Đỏ $291$ cells, \texttt{u\_sysctrl} Cam $269$ cells):} Hội tụ ngay trong hành lang trung tâm giữa hai SRAM. \texttt{u\_bus} nằm đúng điểm giao hình học kết nối 2 SRAM, 2 lõi CPU và DMA, còn \texttt{u\_dma} và \texttt{u\_sysctrl} bám ngay phía trên \texttt{u\_bus} giúp rút ngắn đồng thời đường điều khiển SMP/WDT và đường đọc-ghi D-SRAM.
-  \item \textit{Hai lõi CPU (\texttt{u\_cpu0} Cyan $1.611$ cells và \texttt{u\_cpu1} Vàng $1.638$ cells):} \texttt{u\_cpu0} nằm gọn ở góc dưới-trái ngay bên dưới \texttt{I-SRAM} và sát cạnh \texttt{u\_bus} nhằm giảm tối đa trễ đường nạp lệnh và cập nhật PC (đường tới hạn của chip). \texttt{u\_cpu1} nằm kề ngay ở vùng giữa-dưới, tiếp giáp cả \texttt{u\_cpu0}, \texttt{u\_bus} và \texttt{u\_sysctrl} để tối ưu băng thông truy cập SMP Spinlock/Mailbox và chia sẻ kênh I/D-Bus.
-  \item \textit{Khối tăng tốc Mini-NPU (\texttt{u\_accel} Xanh lá $3.293$ cells, khối logic lớn nhất):} Chiếm trọn góc dưới-phải ngay bên dưới \texttt{D-SRAM}. Cách bố trí này giúp dữ liệu ma trận $A, B$ đi từ \texttt{D-SRAM} qua \texttt{DMA} xuống thanh ghi \texttt{A\_PACK/B\_PACK} của Mini-NPU theo quãng đường dây ngắn nhất, đồng thời tách cụm định tuyến dày đặc của 16 PE Systolic khỏi vùng tranh chấp dây của hai lõi CPU.
-  \item \textit{Ngoại vi tốc độ thấp (\texttt{UART, SPI, Timer, GPIO, CRC-32} -- Xanh đậm):} Phân bố xen kẽ dọc theo rìa hành lang và viền lõi, sát các nhóm chân I/O \texttt{Metal3} ở 4 cạnh Die.
+  \item \textbf{Hai Hard Macro SRAM} (Hồng/Xám, $2 \times 8.000\ \mu\text{m}^2$): Được neo cố định đối xứng ở góc trên-trái (\texttt{I-SRAM}) và góc trên-phải (\texttt{D-SRAM}) kèm Halo $8\ \mu\text{m}$, mở ra một hành lang thông thoáng ở chính giữa phía trên và toàn bộ nửa dưới lõi không bị chia cắt bởi macro.
+  \item \textbf{Cụm điều phối trung tâm} (\texttt{u\_bus} Tím $110$ cells, \texttt{u\_dma} Đỏ $291$ cells, \texttt{u\_sysctrl} Cam $269$ cells): Hội tụ ngay trong hành lang trung tâm giữa hai SRAM. \texttt{u\_bus} nằm đúng điểm giao hình học kết nối 2 SRAM, 2 lõi CPU và DMA, còn \texttt{u\_dma} và \texttt{u\_sysctrl} bám ngay phía trên \texttt{u\_bus} giúp rút ngắn đồng thời đường điều khiển SMP/WDT và đường đọc-ghi D-SRAM.
+  \item \textbf{Hai lõi CPU} (\texttt{u\_cpu0} Cyan $1.611$ cells và \texttt{u\_cpu1} Vàng $1.638$ cells): \texttt{u\_cpu0} nằm gọn ở góc dưới-trái ngay bên dưới \texttt{I-SRAM} và sát cạnh \texttt{u\_bus} nhằm giảm tối đa trễ đường nạp lệnh và cập nhật PC (đường tới hạn của chip). \texttt{u\_cpu1} nằm kề ngay ở vùng giữa-dưới, tiếp giáp cả \texttt{u\_cpu0}, \texttt{u\_bus} và \texttt{u\_sysctrl} để tối ưu băng thông truy cập SMP Spinlock/Mailbox và chia sẻ kênh I/D-Bus.
+  \item \textbf{Khối tăng tốc Mini-NPU} (\texttt{u\_accel} Xanh lá $3.293$ cells, khối logic lớn nhất): Chiếm trọn góc dưới-phải ngay bên dưới \texttt{D-SRAM}. Cách bố trí này giúp dữ liệu ma trận $A, B$ đi từ \texttt{D-SRAM} qua \texttt{DMA} xuống thanh ghi \texttt{A\_PACK/B\_PACK} của Mini-NPU theo quãng đường dây ngắn nhất, đồng thời tách cụm định tuyến dày đặc của 16 PE Systolic khỏi vùng tranh chấp dây của hai lõi CPU.
+  \item \textbf{Ngoại vi tốc độ thấp} (\texttt{UART, SPI, Timer, GPIO, CRC-32} -- Xanh đậm): Phân bố xen kẽ dọc theo rìa hành lang và viền lõi, sát các nhóm chân I/O \texttt{Metal3} ở 4 cạnh Die.
 \end{itemize}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.86\linewidth]{fp6_modules_pure.png}
-\caption{Phân bố vị trí vật lý các phân hệ chức năng trên Die của cấu hình tối ưu \texttt{FP6\_icg\_u65} ($100\text{ MHz}$).}
+\caption{Bố cục phân bố các phân hệ chức năng trên Die cấu hình FP6}
 \label{fig:fp6_modules}
 \end{figure}
 
 \paragraph{2. Phân bố cây xung nhịp và $161$ tế bào ICG (Hình~\ref{fig:fp6_icg_clock} và Hình~\ref{fig:fp6_ctd_split}):} Mạng trục đồng hồ gồm $196$ buffer (Cyan) xuất phát từ chân \texttt{i\_clk} ở cạnh trái, chia nhánh cân bằng tỏa đều khắp lõi. Các tế bào khóa xung \texttt{ICG} (\texttt{TLATNTSCAX*}, màu Vàng) được đặt cục bộ ngay sát từng nhóm thanh ghi 32-bit mà chúng điều khiển (tập trung rõ ở RegFile/pipeline của \texttt{CPU0}, \texttt{CPU1} và mảng thanh ghi 16 PE của \texttt{Mini-NPU}), giúp vừa giữ Skew toàn cục chặt ($0{,}119\text{ ns}$ Slow / $0{,}046\text{ ns}$ Fast trên $4.894$ sinks), vừa chặn xung nhịp thừa ngay gần tải tiêu thụ.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.86\linewidth]{fp6_icg_clock_pure.png}
-\caption{Phân bố mạng cây xung nhịp và $161$ tế bào khóa xung \texttt{ICG} trên cấu hình \texttt{FP6\_icg\_u65}.}
+\caption{Phân bố mạng cây xung nhịp và 161 tế bào ICG trên cấu hình FP6}
 \label{fig:fp6_icg_clock}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.94\linewidth]{fp6_ctd_split.png}
-\caption{Đồ thị phân nhánh cây xung nhịp trên công cụ CCOpt Clock Tree Debugger và mặt bằng Die \texttt{FP6\_icg\_u65}.}
+\caption{Đồ thị phân nhánh cây xung nhịp CCOpt và mặt bằng Die cấu hình FP6}
 \label{fig:fp6_ctd_split}
 \end{figure}
 
-\paragraph{3. Phân bố định tuyến theo lớp kim loại (Hình~\ref{fig:fp6_routing_hero}):} Nhờ mật độ tế bào hoạt động ở ngưỡng cân bằng (\texttt{Core Density \#2} $= 73{,}40\%$, tương ứng \texttt{Placement Row Density} $= 74{,}08\%$), bộ định tuyến NanoRoute giải quyết gọn toàn bộ liên kết tín hiệu chủ yếu trên các lớp thấp và trung (\texttt{Metal1}--\texttt{Metal6}) với $0{,}00\%$ tràn GCell, tổng chiều dài dây ngắn nhất ($461{,}3\text{ mm}$) và giữ trọn các lớp kim loại dày phía trên (\texttt{Metal8}--\texttt{Metal11}) thông thoáng cho lưới phân phối nguồn PDN. Trên các hình định tuyến Innovus, màu lớp kim loại theo quy ước lần lượt là \texttt{M1} Xanh dương, \texttt{M2} Đỏ, \texttt{M3} Xanh lá, \texttt{M4} Vàng, \texttt{M5} Nâu, \texttt{M6} Cam, \texttt{M7} Tím và \texttt{M8} Cyan.
+\paragraph{3. Phân bố định tuyến theo lớp kim loại (Hình~\ref{fig:fp6_routing_hero}):} Nhờ mật độ tế bào hoạt động ở ngưỡng cân bằng (\texttt{Core Density \#2} $= 73{,}424\%$, tương ứng \texttt{Placement Row Density} $= 74{,}116\%$), bộ định tuyến NanoRoute giải quyết gọn toàn bộ liên kết tín hiệu chủ yếu trên các lớp thấp và trung (\texttt{Metal1}--\texttt{Metal6}) với $0{,}00\%$ tràn GCell, tổng chiều dài dây ngắn nhất ($461.258{,}14\ \mu\text{m}$ sau ECO4, rút ngắn thêm $51{,}1\ \mu\text{m}$ so với \texttt{FP6\_icg\_u65}) và giữ trọn các lớp kim loại dày phía trên (\texttt{Metal8}--\texttt{Metal11}) thông thoáng cho lưới phân phối nguồn PDN. Trên các hình định tuyến Innovus, màu lớp kim loại theo quy ước lần lượt là \texttt{M1} Xanh dương, \texttt{M2} Đỏ, \texttt{M3} Xanh lá, \texttt{M4} Vàng, \texttt{M5} Nâu, \texttt{M6} Cam, \texttt{M7} Tím và \texttt{M8} Cyan.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.86\linewidth]{fp6_routing_hero.png}
-\caption{Layout hoàn chỉnh sau Sign-off của cấu hình tối ưu \texttt{FP6\_icg\_u65}.}
+\caption{Layout hoàn chỉnh sau định tuyến của cấu hình FP6}
 \label{fig:fp6_routing_hero}
 \end{figure}
 
 \subsection{Phân bố Diện tích (Area Breakdown) và Công suất (Power Breakdown)}
 
-Bảng~\ref{tab:fp6_area_power_breakdown} tổng hợp trực tiếp kích thước hình học, phân rã diện tích và phân rã công suất từ kết quả Post-Route trên Innovus và Tempus 23.14 (đối chiếu cùng số liệu sau tổng hợp ICG) trên cấu hình tối ưu \texttt{FP6\_icg\_u65}:
+Bảng~\ref{tab:fp6_area_power_breakdown} tổng hợp trực tiếp kích thước hình học, phân rã diện tích và phân rã công suất từ kết quả Post-Route trên Innovus và Tempus 23.14 (đối chiếu cùng số liệu sau tổng hợp ICG) trên cấu hình chốt \texttt{FP6\_icg\_eco4}:
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Phân bố diện tích (Area Breakdown) và phân bố công suất (Power Breakdown) của cấu hình tối ưu \texttt{FP6\_icg\_u65} tại $100\text{ MHz}$.}
+\caption{Phân bố diện tích và công suất sau định tuyến của cấu hình \texttt{FP6\_icg\_eco4} tại $100\text{ MHz}$}
 \label{tab:fp6_area_power_breakdown}
-\renewcommand{\arraystretch}{1.22}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{|l|r|r||l|r|r|}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|r|r|}
 \hline
 \rowcolor{uitlight}
-\textbf{Phân bố Diện tích (Post-Route)} & \textbf{$\mu\text{m}^2$} & \textbf{Tỷ lệ} & \textbf{Phân bố Công suất (Post-Route)} & \textbf{Innovus (mW)} & \textbf{Tempus (mW)} \\
+\textbf{(a) Phân bố Diện tích Post-Route (\texttt{FP6\_icg\_eco4})} & \textbf{Diện tích ($\mu\text{m}^2$)} & \textbf{Tỷ lệ} \\
 \hline
-\textbf{Tổng diện tích Die ($369{,}00 \times 366{,}89\ \mu\text{m}$)} & \textbf{135.382,41} & \textbf{100,00\%} & \textbf{Tổng công suất (Total Power)} & \textbf{1,6679 (100\%)} & \textbf{0,8996 (100\%)} \\
-\quad -- Vùng Core ($339{,}00 \times 336{,}87\ \mu\text{m}$) & 114.198,93 & 84,35\% Die & \quad -- \textit{Internal Power} & 0,9638 (57,78\%) & 0,6001 (66,71\%) \\
-\quad -- Lề PDN Rings và I/O ($15\ \mu\text{m}$/cạnh) & 21.183,48 & 15,65\% Die & \quad -- \textit{Switching Power} & 0,6982 (41,86\%) & 0,2944 (32,73\%) \\
+\textbf{Tổng diện tích Die ($369{,}00 \times 366{,}89\ \mu\text{m}$)} & \textbf{135.382,410} & \textbf{100,00\% Die} \\
+\quad -- Vùng Core ($339{,}00 \times 336{,}87\ \mu\text{m}$, $197$ hàng \texttt{CoreSite}) & 114.198,930 & 84,35\% Die \\
+\quad -- Lề PDN Rings và I/O ($15\ \mu\text{m}$/cạnh) & 21.183,480 & 15,65\% Die \\
 \hline
-\textbf{Cấu thành vùng Core ($295$ đoạn hàng):} & \textbf{114.198,93} & \textbf{100\% Core} & \quad -- \textit{Leakage Power} & 0,0059 (0,35\%) & 0,0051 (0,57\%) \\
-\cline{4-6}
-\quad -- StdCells hoạt động (không Filler) & 67.817,92 & 59,39\% Core & \textbf{Theo nhóm mạch chức năng:} & \textbf{Innovus (\%)} & \textbf{Tempus (\%)} \\
-\quad -- Hard Macro $2\times$\texttt{sram\_2k} & 16.000,00 & 14,01\% Core & \quad -- Combinational Logic & 0,7590 (45,51\%) & 0,2090 (23,23\%) \\
-\quad -- Filler vật lý ($20.430$ cell \texttt{FILL*}) & 23.726,93 & 20,78\% Core & \quad -- Sequential Logic (DFF) & 0,6308 (37,82\%) & 0,4032 (44,82\%) \\
-\quad -- Halo $8\ \mu\text{m}$ và Blockage & 6.654,08 & 5,83\% Core & \quad -- Clock Tree (Comb + Seq/ICG) & 0,2465 (14,78\%) & 0,2686 (29,85\%) \\
-\quad \textit{(Genus ICG: Flop $41{,}5\%$ / Comb $34{,}5\%$)} & \textit{(ICG $1{,}4\%$)} & \textit{(Macro $21{,}6\%$)} & \quad -- Hard Macro SRAM ($2\times$) & 0,0316 (1,90\%) & 0,0189 (2,10\%) \\
+\textbf{Cấu thành vùng Core ($295$ đoạn hàng):} & \textbf{114.198,930} & \textbf{100,00\% Core} \\
+\quad -- StdCells hoạt động ($22.083$ inst, không Filler) & 67.849,722 & 59,41\% Core \\
+\quad -- Hard Macro $2\times$\texttt{sram\_2k\_macro} & 16.000,000 & 14,01\% Core \\
+\quad -- Filler vật lý ($20.334$ cell \texttt{FILL64..FILL1}) & 23.695,128 & 20,75\% Core \\
+\quad -- Halo $8\ \mu\text{m}$ và Blockage (Genus ICG: Flop $41{,}5\%$ / Comb $34{,}5\%$ / ICG $1{,}4\%$ / Macro $21{,}6\%$) & 6.654,080 & 5,83\% Core \\
 \hline
-\end{tabular}%
-}
+\end{tabularx}
+
+\vspace{4pt}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|r|r|}
+\hline
+\rowcolor{uitlight}
+\textbf{(b) Phân bố Công suất Post-Route (\texttt{FP6\_icg\_eco4})} & \textbf{Innovus 21.19 (mW)} & \textbf{Tempus 23.14 (mW)} \\
+\hline
+\textbf{Tổng công suất (Total Power)} & \textbf{1,6688 (100,00\%)} & \textbf{0,9001 (100,00\%)} \\
+\quad -- Internal Power & 0,9639 (57,76\%) & 0,6003 (66,69\%) \\
+\quad -- Switching Power & 0,6990 (41,89\%) & 0,2947 (32,74\%) \\
+\quad -- Leakage Power & 0,0059 (0,35\%) & 0,0051 (0,57\%) \\
+\hline
+\textbf{Theo nhóm mạch chức năng:} & \textbf{Innovus (mW / \%)} & \textbf{Tempus (mW / \%)} \\
+\quad -- Combinational Logic & 0,7596 (45,52\%) & 0,2093 (23,25\%) \\
+\quad -- Sequential Logic (DFF) & 0,6310 (37,81\%) & 0,4033 (44,81\%) \\
+\quad -- Clock Tree (Comb + Seq/ICG) & 0,2466 (14,78\%) & 0,2687 (29,85\%) \\
+\quad -- Hard Macro SRAM ($2\times$) & 0,0316 (1,90\%) & 0,0189 (2,10\%) \\
+\hline
+\end{tabularx}
 \vspace{2pt}
-\par\raggedright\scriptsize\textit{Ghi chú:} Độ lệch $0{,}02\ \mu\text{m}$ ở chiều cao Core ($366{,}89 - 336{,}87 = 30{,}02\ \mu\text{m}$ so với $2\times 15\ \mu\text{m}$ lề nguồn) phát sinh do Innovus làm tròn chiều cao vùng Core theo bội số nguyên của chiều cao hàng \texttt{CoreSite} ($197 \times 1{,}71\ \mu\text{m} = 336{,}87\ \mu\text{m}$).
+\par\raggedright\scriptsize\textbf{Ghi chú:} Độ lệch $0{,}02\ \mu\text{m}$ ở chiều cao Core ($366{,}89 - 336{,}87 = 30{,}02\ \mu\text{m}$ so với $2\times 15\ \mu\text{m}$ lề nguồn) phát sinh do Innovus làm tròn chiều cao vùng Core theo bội số nguyên của chiều cao hàng \texttt{CoreSite} ($197 \times 1{,}71\ \mu\text{m} = 336{,}87\ \mu\text{m}$). Tổng công suất đầy đủ trong log là $1{,}66884498\text{ mW}$ (Innovus) và $0{,}90010638\text{ mW}$ (Tempus).
 \end{table}
 
 \begin{itemize}[leftmargin=1.15cm, itemsep=2pt]
-  \item \textbf{Nhận xét phân bố diện tích và tăng trưởng StdCells từ Synthesis sang PnR:} Trong diện tích cell sau tổng hợp ICG ($74.051{,}08\ \mu\text{m}^2$, trong đó StdCells không tính $16.000\ \mu\text{m}^2$ Macro là $58.051{,}08\ \mu\text{m}^2$), khối thanh ghi tuần tự (\textit{Flop}, $30.734{,}17\ \mu\text{m}^2$, $41{,}50\%$) và logic tổ hợp ($25.531{,}67\ \mu\text{m}^2$, $34{,}48\%$) chiếm phần chủ đạo. Nhóm $161$ cell ICG chỉ tốn $1.046{,}18\ \mu\text{m}^2$ ($1{,}41\%$) nhưng giúp tiết kiệm tới $7.801\ \mu\text{m}^2$ ($-9{,}53\%$) nhờ thay thế các bộ mux hồi tiếp 2-vào-1. Khi sang Post-Route Sign-off, diện tích StdCells hoạt động tăng $+16{,}82\%$ từ $58.051{,}08\ \mu\text{m}^2$ lên $67.817{,}92\ \mu\text{m}^2$ ($59{,}39\%$ Core) do chèn $196$ buffer cây xung nhịp CCOpt ($423{,}74\ \mu\text{m}^2$), phóng đại kích thước tế bào ICG ($1.645{,}70\ \mu\text{m}^2$) cùng các buffer/upsizing đóng Setup, Hold và DRV trong \texttt{optDesign} và Post-Route ECO. Diện tích hàng stdcell khả dụng là $91.544{,}85\ \mu\text{m}^2$ (bằng Core trừ $16.000\ \mu\text{m}^2$ Macro và $6.654{,}08\ \mu\text{m}^2$ Halo/Blockage), nên mật độ đặt hàng (\textit{Placement Row Density}) đạt $67.817{,}92 / 91.544{,}85 = \mathbf{74{,}08\%}$ (tương ứng \textit{Core Density \#2} $= [67.817{,}92 + 16.000]/114.198{,}93 = \mathbf{73{,}40\%}$). Phần diện tích $23.726{,}93\ \mu\text{m}^2$ ($20{,}78\%$ Core) còn lại được lấp kín bởi $20.430$ cell Filler \texttt{FILL64..FILL1}, đạt $100{,}00\%$ phủ hàng sạch DRC.
-  \item \textbf{Nhận xét phân bố công suất:} Ở tiến trình GPDK 45nm, công suất động (\textit{Internal + Switching}) chiếm tới \textbf{$99{,}65\%$} tổng công suất trong khi dòng rò tĩnh (\textit{Leakage}) chỉ chiếm $0{,}35\%$ ($5{,}89\ \mu\text{W}$). Chính vì vậy, chiến lược chèn $161$ cell ICG khóa $94{,}26\%$ flip-flop đánh trúng vào nguồn tiêu tán lớn nhất: giữ công suất mạng Clock ở mức rất gọn ($0{,}2465\text{ mW}$ ở Innovus / $0{,}2686\text{ mW}$ ở Tempus), hai SRAM Macro tiêu thụ rất thấp ($0{,}0316\text{ mW}$, $1{,}90\%$), còn phần Combinational + Sequential chiếm $83{,}3\%$ ở chế độ bảo thủ Innovus ($\alpha = 0{,}20$ cưỡng bức) và giảm mạnh $3{,}63\times$ phần Combinational ($0{,}7590 \to 0{,}2090\text{ mW}$) khi Tempus lan truyền hoạt độ thực xuyên qua $161$ cell ICG.
+  \item \textbf{Nhận xét phân bố diện tích và tăng trưởng StdCells từ Synthesis sang PnR:} Trong diện tích cell sau tổng hợp ICG ($74.051{,}08\ \mu\text{m}^2$, trong đó StdCells không tính $16.000\ \mu\text{m}^2$ Macro là $58.051{,}08\ \mu\text{m}^2$), khối thanh ghi tuần tự (Flop, $30.734{,}17\ \mu\text{m}^2$, $41{,}50\%$) và logic tổ hợp ($25.531{,}67\ \mu\text{m}^2$, $34{,}48\%$) chiếm phần chủ đạo. Nhóm $161$ cell ICG chỉ tốn $1.046{,}18\ \mu\text{m}^2$ ($1{,}41\%$) nhưng giúp tiết kiệm tới $7.801\ \mu\text{m}^2$ ($-9{,}53\%$) nhờ thay thế các bộ mux hồi tiếp 2-vào-1. Khi sang Post-Route Sign-off \texttt{FP6\_icg\_eco4}, diện tích StdCells hoạt động tăng $+16{,}88\%$ từ $58.051{,}08\ \mu\text{m}^2$ lên $67.849{,}722\ \mu\text{m}^2$ ($59{,}41\%$ Core) do chèn $196$ buffer cây xung nhịp CCOpt ($423{,}74\ \mu\text{m}^2$), phóng đại kích thước tế bào ICG ($1.645{,}70\ \mu\text{m}^2$) cùng các buffer/upsizing đóng Setup, Hold và $0$ \texttt{max\_transition} trong \texttt{optDesign} và ECO4. Diện tích hàng stdcell khả dụng là $91.544{,}850\ \mu\text{m}^2$ (bằng Core trừ $16.000\ \mu\text{m}^2$ Macro và $6.654{,}080\ \mu\text{m}^2$ Halo/Blockage), nên mật độ đặt hàng (Placement Row Density) đạt $67.849{,}722 / 91.544{,}850 = 74{,}116\%$ (tương ứng Core Density \#2 $= [67.849{,}722 + 16.000]/114.198{,}930 = 73{,}424\%$). Phần diện tích $23.695{,}128\ \mu\text{m}^2$ ($20{,}75\%$ Core) còn lại được lấp kín bởi $20.334$ cell Filler \texttt{FILL64..FILL1}, đạt $100{,}00\%$ phủ hàng sạch DRC.
+  \item \textbf{Nhận xét phân bố công suất:} Ở tiến trình GPDK 45nm, công suất động (Internal + Switching) chiếm tới $99{,}65\%$ tổng công suất trong khi dòng rò tĩnh (Leakage) chỉ chiếm $0{,}35\%$ ($5{,}90\ \mu\text{W}$). Chính vì vậy, chiến lược chèn $161$ cell ICG khóa $94{,}26\%$ flip-flop đánh trúng vào nguồn tiêu tán lớn nhất: giữ công suất mạng Clock ở mức rất gọn ($0{,}2466\text{ mW}$ ở Innovus / $0{,}2687\text{ mW}$ ở Tempus), hai SRAM Macro tiêu thụ rất thấp ($0{,}0316\text{ mW}$, $1{,}90\%$), còn phần Combinational + Sequential chiếm $83{,}3\%$ ở chế độ bảo thủ Innovus ($\alpha = 0{,}20$ cưỡng bức) và giảm mạnh $3{,}63\times$ phần Combinational ($0{,}7596 \to 0{,}2093\text{ mW}$) khi Tempus lan truyền hoạt độ thực xuyên qua $161$ cell ICG.
 \end{itemize}

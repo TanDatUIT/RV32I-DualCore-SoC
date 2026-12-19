@@ -4,11 +4,11 @@
 \chapter*{TÓM TẮT}
 \addcontentsline{toc}{chapter}{TÓM TẮT}
 
-Báo cáo trình bày quy trình thiết kế, kiểm chứng và hiện thực hóa vật lý \textit{RTL-to-GDSII} cho \textbf{Dual-Core RISC-V RV32I SoC} trên tiến trình \textbf{Cadence GPDK 45nm}. Mở rộng từ yêu cầu đơn lõi của học phần, nhóm \textbf{PDK} xây dựng kiến trúc \textbf{Dual-Core SMP} gồm \textbf{Dual-SRAM Harvard} ($8\text{ KB}$), bus 3-Master, DMA, \textbf{Systolic Array $4\times 4$ Mini-NPU}, \textbf{Secure UART Bootloader} (CRC-32, khóa vùng khởi động) và các ngoại vi chuẩn.
+Báo cáo trình bày quy trình thiết kế, kiểm chứng và hiện thực hóa vật lý RTL-to-GDSII cho Dual-Core RISC-V RV32I SoC trên tiến trình Cadence GPDK 45nm. Mở rộng từ yêu cầu đơn lõi của học phần, nhóm PDK xây dựng kiến trúc Dual-Core SMP gồm Dual-SRAM Harvard ($8\text{ KB}$), bus 3-Master, DMA, Systolic Array $4\times 4$ Mini-NPU, Secure UART Bootloader (CRC-32, khóa vùng khởi động) và các ngoại vi chuẩn.
 
-Thiết kế được kiểm chứng qua chuỗi 5 lớp gồm Verilator lint, Xcelium RTL, \textbf{UVM-1.1d} kèm SVA trên QuestaSim, Conformal LEC và Post-PnR GLS. Ở giai đoạn vật lý, nhóm tổng hợp logic có ICG Clock Gating trên Genus, thực thi \textbf{Innovus 2-Corner MMMC} khảo sát 7 kịch bản Area--Power tại $100\text{ MHz}$, rồi ký xác nhận độc lập trên Tempus và Voltus.
+Thiết kế được kiểm chứng qua chuỗi 5 lớp gồm Verilator lint, Xcelium RTL, UVM-1.1d kèm SVA trên QuestaSim, Conformal LEC và Post-PnR GLS. Ở giai đoạn vật lý, nhóm tổng hợp logic có ICG Clock Gating trên Genus, thực thi Innovus 2-Corner MMMC khảo sát 7 kịch bản Area--Power tại $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$), thực hiện vòng chỉnh sửa Post-Route ECO4 theo slot filler kết hợp dồn 1D cùng hàng để đóng sạch toàn bộ lỗi sườn chuyển mạch (\texttt{max\_transition}), rồi ký xác nhận độc lập trên Tempus và Voltus.
 
-Kết quả kiểm chứng đạt $100\%$ ở Xcelium, LEC ($3/3$ chặng), GLS ($3/3$ kịch bản) và UVM ($6/6$ regression, độ phủ gộp $92{,}57\%$, $11/11$ SVA). Tại cấu hình tối ưu \textbf{FP6 (ICG $65\%$, Post-ECO)}, chip đạt diện tích Die $135.382{,}4\ \mu\text{m}^2$ (giảm $21{,}8\%$), công suất $1{,}6679\text{ mW}$ (giảm $49{,}0\%$), $0$ lỗi Setup/Hold trên Innovus 2-Corner ($+0{,}034/+0{,}142\text{ ns}$), sạch DRC/Antenna/Connectivity (còn $42$ net \texttt{max\_transition}), sụt áp VDD tối đa $0{,}176\text{ mV}$ trên Voltus và $F_{\max} \approx 99{,}3\text{ MHz}$ trên Tempus độc lập, vượt xa ngưỡng $50\text{ MHz}$.
+Kết quả kiểm chứng đạt $100\%$ ở Xcelium RTL ($2/2$), Conformal LEC ($3/3$ chặng, $4.931/4.931$ điểm tương đương trên bản chốt), Post-PnR GLS ($4/4$ kịch bản, gồm đủ cả \texttt{tb\_soc\_full} và \texttt{tb\_soc\_bootloader} trên Base55 và bản chốt) và UVM ($6/6$ hồi quy, độ phủ gộp $92{,}57\%$, $11/11$ SVA). Tại cấu hình chốt Sign-off \texttt{FP6\_icg\_eco4} (ICG ở mật độ mục tiêu $65\%$ sau Post-Route ECO4), chip đạt trọn vẹn $10/10$ tiêu chí nghiệm thu \texttt{PASSED}: diện tích Die $135.382{,}41\ \mu\text{m}^2$ (giảm $21{,}8\%$), tổng chiều dài dây $461.258{,}14\ \mu\text{m}$, công suất $1{,}6688\text{ mW}$ trên Innovus (giảm $48{,}9\%$; $0{,}9001\text{ mW}$ trên Tempus), $0$ lỗi Setup/Hold trên Innovus 2-Corner ($+0{,}032/+0{,}142\text{ ns}$), sạch $0$ DRC/Antenna/Connectivity/$0$ \texttt{max\_cap}/$0$ \texttt{max\_transition} ($\le 0{,}280\text{ ns}$), sụt áp tĩnh VDD cực đại $0{,}176\text{ mV}$ tại \texttt{Metal1} ($0{,}185\text{ mV}$ toàn mạng) và VSS $0{,}199\text{ mV}$ trên Voltus ($0$ vi phạm). Trên Tempus 23.14 2-View MMMC độc lập tại $T = 10{,}000\text{ ns}$, cấu hình đồng bộ hậu CTS (\texttt{soc\_postcts.view}) đạt \texttt{MET} ($0$ vi phạm) với Setup $+0{,}025\text{ ns}$ và Hold $+0{,}005\text{ ns}$ (cấu hình SDC pre-CTS đối xứng có Setup WNS $-0{,}072\text{ ns}$ trên $4$ đường và Hold WNS $-0{,}016\text{ ns}$ trên $38$ đường).
 
 \vspace{0.6cm}
 \section*{Bảng phân công nhiệm vụ nhóm PDK}
@@ -16,7 +16,7 @@ Kết quả kiểm chứng đạt $100\%$ ở Xcelium, LEC ($3/3$ chặng), GLS 
 \centering
 \small
 \renewcommand{\arraystretch}{1.25}
-\begin{tabularx}{\linewidth}{|c|l|c|X|}
+\begin{tabularx}{\linewidth}{|c|l|c|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{uitlight}
 \textbf{STT} & \textbf{Họ và tên} & \textbf{MSSV} & \textbf{Nội dung phụ trách chính} \\
